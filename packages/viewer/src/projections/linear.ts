@@ -177,7 +177,8 @@ export interface SceneOptions {
    * FOR A CONTAINER THAT SCROLLS THE GRAPH. The legend stands at the bottom of
    * that container and the cards scroll above it (RULES, Graphs), and only the
    * container knows what else it draws under the graph: a legend inside this
-   * root can never stand below it.
+   * root can never stand below it. `mountViewer` places nothing beside its
+   * root, so it keeps the legend there whatever this says.
    */
   readonly detachLegend?: boolean | undefined;
   /**
