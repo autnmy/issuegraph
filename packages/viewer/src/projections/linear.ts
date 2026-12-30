@@ -170,36 +170,16 @@ export interface SceneOptions {
    */
   readonly frame?: boolean | undefined;
   /**
-   * Dock the graph's legend against the bottom of the container's scrollport
-   * instead of letting it scroll away with the drawing. Defaults to `false`.
-   * The list and the tree draw no legend, so they ignore it (#373).
+   * Hand the graph's legend back on `Scene.legend` instead of drawing it inside
+   * `Scene.root`. Defaults to `false`. The list and the tree draw no legend, so
+   * they ignore it (#373).
    *
-   * IT IS THE KEY TO THE GRAMMAR, AND IT WAS AT THE BOTTOM OF THE SCROLL. In a
-   * container tall enough to scroll, the key sat below every line it explains —
-   * so the one thing a reader consults WHILE reading was the one thing they had
-   * to leave the reading to reach.
-   *
-   * ONLY A CONTAINER CAN ANSWER THIS, which is why it is an option and not the
-   * default. Sticky positions against the nearest scrollport: dropped into a
-   * host's page at its natural height the viewer has no scrollport of its own,
-   * so the nearest one is the PAGE, and a legend docked there would float over
-   * the host's own content for the whole of their document. A container that
-   * has given this viewer a bounded, scrolling box is the only party that knows
-   * the dock has somewhere to sit.
-   *
-   * IT IMPLIES `frame: false`, AND THE STYLESHEET ENFORCES THAT BY CONSTRUCTION.
-   * A sticky child cannot escape an ancestor that is itself a scroll container,
-   * and this root is `overflow: hidden` precisely so a drawn frame clips its
-   * own corners — so the docked rule has to lift that, and a root that no
-   * longer clips must not be drawing a radius to clip to. The workspace passes
-   * both; a caller that passes only this one gets a docked legend and an
-   * unclipped frame, which is why they are documented together.
-   *
-   * WHERE the dock sits is still the container's: it renders as
-   * `data-legend="docked"` with `bottom: 0`, and a container with something
-   * else already pinned to that edge moves it.
+   * FOR A CONTAINER THAT SCROLLS THE GRAPH. The legend stands at the bottom of
+   * that container and the cards scroll above it (RULES, Graphs), and only the
+   * container knows what else it draws under the graph: a legend inside this
+   * root can never stand below it.
    */
-  readonly dockLegend?: boolean | undefined;
+  readonly detachLegend?: boolean | undefined;
   /**
    * Hand the "not in the order" group back on `Scene.footer` instead of drawing
    * it inside `Scene.root`. Defaults to `false`.
@@ -215,7 +195,7 @@ export interface SceneOptions {
    * trailing spacer, which is where the order actually ends.
    *
    * ONLY A CONTAINER THAT VIRTUALIZES NEEDS IT, which is why it is an option and
-   * not the default — the same reasoning as `frame` and `dockLegend`. A viewer
+   * not the default — the same reasoning as `frame` and `detachLegend`. A viewer
    * that draws every row is its own extent, and the inline footer is already
    * in the right place.
    *
@@ -747,6 +727,7 @@ export function listedRowsScene(
     projection: 'linear',
     root,
     footer: null,
+    legend: null,
     focusOrder: order,
     navigable: order,
     lateral: new Map(),
@@ -930,6 +911,7 @@ export function linearScene(
     projection: 'linear',
     root,
     footer: detachedFooter,
+    legend: null,
     focusOrder,
     navigable: focusOrder,
     lateral,

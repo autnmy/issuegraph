@@ -351,7 +351,8 @@ export const workspaceStylesheet = `
    children to fit before it scrolls them, and the rail's virtualization reads
    row positions off a fixed pitch — a squeezed viewer would put every offset on
    the wrong row. Every child keeps its natural height and the zone scrolls. */
-.ig-zone[data-zone='rail'] > * {
+.ig-zone[data-zone='rail'] > *,
+.ig-zone[data-zone='canvas'] > * {
   flex: none;
 }
 
@@ -431,6 +432,9 @@ export const workspaceStylesheet = `
 .ig-zone[data-zone='canvas'] {
   grid-area: canvas;
   overflow: auto;
+  /* A COLUMN, SO THE FOOT CAN TAKE THE SPACE A SMALL GRAPH LEAVES. */
+  display: flex;
+  flex-direction: column;
   /* THE OVERLAY'S CONTAINING BLOCK. §17d's panel is positioned against THIS
      zone rather than the workspace, and that is what keeps it off the rail
      without a magic offset: the rail is a different grid area, so an absolutely
@@ -439,6 +443,28 @@ export const workspaceStylesheet = `
      finding is largely a question of what it would do to the order, so the
      order has to stay readable while you judge." */
   position: relative;
+}
+
+/* THE FOOT STANDS AT THE BOTTOM OF THE ZONE, however few cards there are, and
+   the cards scroll above it (RULES, Graphs). The rail's footer is placed the
+   same way and says why it takes both the margin and the sticky edge; it is
+   opaque for the same reason, too. */
+.ig-zone[data-zone='canvas'] > .ig-legend {
+  background: var(--ig-bg);
+  bottom: 0;
+  margin-block-start: auto;
+  position: sticky;
+}
+
+/* THE ORDER'S OWN READINESS KEY stands in only where no graph is beside the
+   order to carry it. The last row's rule is the one line above it. */
+.ig-zone[data-zone='rail'] > .ig-legend {
+  border-block-start: 0;
+  display: none;
+}
+
+.ig-zone[data-zone='rail'] .ig-legend-keys {
+  margin-inline-start: 0;
 }
 
 /* §17f'S CAPTION, AND IT IS THE ZONE'S FIRST ROW. Frame 17a puts it above the
@@ -2416,6 +2442,11 @@ ${heldRailDeclarations}
     display: none;
   }
 
+  /* THE GRAPH IS FOLDED AND ITS FOOT WITH IT, so the order carries the key. */
+  .ig-workspace[data-canvas='strip'] .ig-zone[data-zone='rail'] > .ig-legend {
+    display: flex;
+  }
+
   .ig-workspace[data-canvas='strip'] .ig-canvas-strip {
     display: block;
     writing-mode: vertical-rl;
@@ -2638,6 +2669,16 @@ ${heldRailDeclarations}
     visibility: hidden;
   }
 
+  /* NO GRAPH IS DRAWN HERE, so the readiness key follows the ranked rows and no
+     other view has a foot. */
+  .ig-workspace .ig-zone[data-zone='rail'] > .ig-legend {
+    display: flex;
+  }
+
+  .ig-workspace .ig-zone[data-zone='canvas'] > .ig-legend {
+    display: none;
+  }
+
   /* NO STRIP: the tabs are the way to the canvas here. */
   .ig-workspace[data-canvas] .ig-canvas-strip {
     display: none;
@@ -2659,6 +2700,13 @@ ${heldRailDeclarations}
     .ig-zone[data-zone='canvas']
     > .ig-canvas-toolbar:not(.ig-audit-overlay) {
     display: flex;
+  }
+
+  /* NOR THE FOOT, which the first of these rules would draw again. */
+  .ig-workspace[data-tab='sub-issues'][data-canvas='strip']
+    .ig-zone[data-zone='canvas']
+    > .ig-legend:not(.ig-audit-overlay) {
+    display: none;
   }
 
   /* A TOOLBAR HOLDING NOTHING BUT THE HIDDEN SWITCH would be an empty bordered
