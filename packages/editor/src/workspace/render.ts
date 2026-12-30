@@ -2992,8 +2992,9 @@ function railHostFacts(host: NormalizedHostFacts): HostFacts {
  * `data-ig-condition` — three things §17a's header does not replace — so the
  * all-or-nothing flip could only be made by dropping them. What moves a fact
  * instead is WHICH ZONE IS GIVEN IT: {@link railHostFacts} hands the rail the
- * host facts minus the two this header now draws, and layer 1 then omits them
- * on its own existing "omitted when absent" rule rather than on a new option.
+ * host facts minus those a head of the workspace draws, and layer 1 then omits
+ * them on its own existing "omitted when absent" rule rather than on a new
+ * option.
  *
  * EVERY FACT COMES FROM THE PORT THAT ALREADY CARRIES IT. `ViewerDocument.host`
  * is commented "THE HOST-FACTS PORT", and #127 rejected deriving its numbers in

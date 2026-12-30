@@ -813,6 +813,7 @@ export const viewerStylesheet = `
 .ig-now-meta {
   display: flex;
   min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
 }
 
@@ -936,7 +937,8 @@ ${railDensity(".ig-viewer[data-density='dense']")}
    surfaces. --ig-surface-2 is what a receded row takes, so a selected row never
    reads as receded. background-color, not the shorthand, so no background-image
    a host gives a row is cleared when it is selected. */
-.ig-slot[aria-current='true'] {
+.ig-slot[aria-current='true'],
+.ig-now-row[aria-current='true'] {
   background-color: var(--ig-surface);
   box-shadow: inset var(--ig-band-rail) 0 0 var(--ig-accent);
 }

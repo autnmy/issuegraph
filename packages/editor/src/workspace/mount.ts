@@ -512,8 +512,8 @@ function withKey(scope: Element, key: string): HTMLElement[] {
 /**
  * The document the CANVAS draws: the host's document without its host facts.
  *
- * The rail draws the header, the NOW list and the freshness stamp — every
- * host fact is whole-order, and the rail is the workspace's order surface. The
+ * The rail draws the order's count and the NOW list, and the header draws the
+ * freshness stamp: every host fact is whole-order, and neither is a canvas. The
  * scale ladder's focus already drops `host` for the graph canvas; the tree
  * canvas renders the whole document and so drew a second header and a second
  * refresh control in the same workspace. One place strips it for both.

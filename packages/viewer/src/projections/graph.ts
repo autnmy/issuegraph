@@ -1136,7 +1136,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
       // row — no phase, no elapsed time — when it did. The band is what §16a
       // uses where there is no spine to put a station on, and a refusal is
       // exactly that case.
-      refused ? nowRows(document) : null,
+      refused ? nowRows(document, options.selected) : null,
       refused ? refusalOrder(document, options, navigable.focused) : null,
       // §16a'S FOOTER GROUP, ON THE GRAPH. A runner-held slot that blocks
       // nothing on the spine has no column to sit in — it is neither the order

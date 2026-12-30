@@ -901,7 +901,7 @@ export function linearScene(
       options.chrome === false
         ? null
         : hostHeader(document, { projection: 'linear', switchable: options.switchable === true && options.listOnly !== true }),
-      nowRows(document),
+      nowRows(document, options.selected),
       // BELOW THE NOW ROW, ABOVE THE ORDER. §16a puts what the runner is doing
       // directly under the header as the first thing a reader meets, and under
       // an `error` or `importing` notice the running job is exactly the

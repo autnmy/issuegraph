@@ -20,6 +20,7 @@ import type {
 } from './document.ts';
 import { type ElementSpec, type SpecChild, element, svg } from './element.ts';
 import { GROUP_ATTRIBUTE } from './scene.ts';
+import { type StoredSelection, isSelectedKey } from './selection.ts';
 import { EDGE_ORDER, type EdgeTerminal, dashArrayFor, labelFrom, otherFirst, phraseFrom, treatmentFor } from './vocabulary.ts';
 
 /**
@@ -804,7 +805,7 @@ export function adoptionNote(document: NormalizedDocument, chrome: boolean | und
  * AN ORDER ROW WITH NO RANK (#366), as RULES draws it: the dot in the rank
  * track, the title, and "#2251 · Being worked · Review, 12m" under it.
  */
-export function nowRows(document: NormalizedDocument): ElementSpec | null {
+export function nowRows(document: NormalizedDocument, selected: StoredSelection | undefined): ElementSpec | null {
   if (document.host.running.length === 0) return null;
   return element(
     'ol',
@@ -813,7 +814,11 @@ export function nowRows(document: NormalizedDocument): ElementSpec | null {
       // Present by construction: `normalizeHost` dropped any job the document
       // does not carry. The fallback keeps this total rather than trusting it.
       const issue = document.byKey.get(job.key);
-      return element('li', { class: 'ig-now-row', [GROUP_ATTRIBUTE]: job.key }, [
+      return element('li', {
+        class: 'ig-now-row',
+        [GROUP_ATTRIBUTE]: job.key,
+        'aria-current': isSelectedKey(selected, job.key) ? 'true' : undefined,
+      }, [
         element('div', { class: 'ig-rank-cell', 'aria-hidden': 'true' }, [station('working')]),
         element('div', { class: 'ig-row-head' }, [
           element('span', { class: 'ig-title' }, [issue?.title ?? job.key]),
