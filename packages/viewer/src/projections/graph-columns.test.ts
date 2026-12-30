@@ -152,6 +152,37 @@ describe('the order stands at the left edge of the graph, and one column holds w
   });
 });
 
+describe('each end mark has its own place on a card (#373)', () => {
+  // Three kinds end on issue 1, two of them from the outside column and one from the order; a fourth line leaves it.
+  const crowded: ViewerDocument = {
+    ...withOutside,
+    edges: [...withOutside.edges, { field: 'decomposed-from', from: '2', to: '1' }],
+  };
+  const markup = graph(crowded);
+  const endsOnOne = [
+    edgeIdentity('blocked-by', '1', '82'),
+    edgeIdentity('duplicate-of', '81', '1'),
+    edgeIdentity('decomposed-from', '2', '1'),
+  ].map((identity) => lineOf(markup, identity).end);
+
+  it('keeps two marks on one card apart, whichever column their lines come from', () => {
+    const [first, ...others] = endsOnOne;
+    for (const end of others) assert.equal(end.x, first?.x, 'the lines end on different sides');
+    const down = endsOnOne.map(({ y }) => y).sort((a, b) => a - b);
+    down.slice(1).forEach((y, index) => {
+      const gap = y - (down[index] ?? Number.NaN);
+      assert.ok(gap > defaultTheme.metrics['--ig-terminal-width'], `two end marks stand ${String(gap)} apart`);
+    });
+  });
+
+  it('starts a line where no end mark stands', () => {
+    const { start } = lineOf(markup, edgeIdentity('blocked-by', '2', '1'));
+    for (const end of endsOnOne) {
+      assert.ok(Math.abs(end.y - start.y) > defaultTheme.metrics['--ig-terminal-width'], 'a line starts on an end mark');
+    }
+  });
+});
+
 describe('a graph card is 200 by 56 with two lines (#373)', () => {
   const long = 'Retype the call sites of the rate table so that no caller reads a price before the ledger is filled';
 
@@ -204,7 +235,17 @@ describe('the key stands at the foot of the graph and names only what the graph 
       drawn: '0 of 1 drawn',
       kinds: [{ field: 'blocked-by' as const, count: 1, on: false, switchable: true }],
     };
-    const markup = graph(ordered, { legendSwitch });
-    assert.match(markup, /<div class="ig-legend" data-switch="true"/);
+    // The picked issue in the order, outside it, and parked: the last two leave the canvas with no card at all.
+    const alone = { issues: [issue('80')], edges: [], cycles: [] };
+    const parked = { rank: null, lead: '80', members: ['80'], ready: false, holds: [{ family: 'tracker', reason: 'parked', label: 'Parked' }] } as const;
+    const cases: readonly (readonly [string, ViewerDocument])[] = [
+      ['in the order', ordered],
+      ['outside the order', { ...alone, order: { slots: [], excluded: [] } }],
+      ['parked', { ...alone, order: { slots: [parked], excluded: [] } }],
+    ];
+    for (const [name, input] of cases) {
+      assert.match(graph(input, { legendSwitch }), /<div class="ig-legend" data-switch="true"/, name);
+      assert.doesNotMatch(graph(input, { legendSwitch, compact: true }), /class="ig-legend"/, `${name}, in a column`);
+    }
   });
 });
