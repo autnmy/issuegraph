@@ -436,7 +436,7 @@ function spineStations(
         'span',
         {
           class: 'ig-spine-station',
-          'data-fill': box.now === true ? 'filled' : fill,
+          'data-fill': box.now === true ? 'working' : fill,
           'data-wait': waiting ? 'serialize' : null,
           // By this station's own key, so it always agrees with its card.
           'data-recede': recedeStamp(receding.keys.has(key)),

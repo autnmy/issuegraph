@@ -747,7 +747,7 @@ describe('a receded element draws by colour roles and stroke opacity', () => {
 
   it('draws the station of a running issue in the progress colour, as its dot in the order and in the key', () => {
     const drawn = (stamp: string): readonly (string | undefined)[] =>
-      ['background', 'border-color'].map((name) => declaredOn(viewerStylesheet, `.ig-spine-station[data-fill='working']${stamp}`, name)?.value);
+      ['background', 'border-color'].map((name) => declaredOn(viewerStylesheet, `.ig-spine-station[data-fill='working']${stamp}`, name, ['.ig-viewer', '.ig-stage'])?.value);
     assert.deepEqual(drawn(''), ['var(--ig-state-progress)', 'var(--ig-state-progress)']);
     const faded = `color-mix(in srgb, var(--ig-state-progress) ${String(RECEDE_ALPHA * 100)}%, var(--ig-bg))`;
     assert.deepEqual(drawn("[data-recede='true']"), [faded, faded]);

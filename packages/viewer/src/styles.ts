@@ -1570,6 +1570,12 @@ ${railDensity(".ig-viewer[data-density='dense']")}
   color: var(--ig-bg);
 }
 
+.ig-spine-station[data-fill='working'] {
+  background: var(--ig-state-progress);
+  border-color: var(--ig-state-progress);
+  color: var(--ig-bg);
+}
+
 .ig-spine-station[data-fill='hollow'] {
   border-color: var(--ig-station-ready);
   color: var(--ig-station-ready);
@@ -1772,6 +1778,12 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 
 .ig-spine-station[data-fill='filled'][data-recede='true'] {
   background: color-mix(in srgb, var(--ig-station-ready) ${RECEDE_PERCENT}, var(--ig-bg));
+  color: var(--ig-text);
+}
+
+.ig-spine-station[data-fill='working'][data-recede='true'] {
+  background: color-mix(in srgb, var(--ig-state-progress) ${RECEDE_PERCENT}, var(--ig-bg));
+  border-color: color-mix(in srgb, var(--ig-state-progress) ${RECEDE_PERCENT}, var(--ig-bg));
   color: var(--ig-text);
 }
 
