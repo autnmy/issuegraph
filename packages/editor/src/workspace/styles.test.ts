@@ -2298,6 +2298,15 @@ describe('the order’s dots always have their key beside them (#373)', () => {
     assert.equal(declaredOn(workspaceStylesheet, ".ig-zone[data-zone='canvas']", 'flex-direction')?.value, 'column');
   });
 
+  it('brings a card or the opened list to rest above the foot, not behind it', () => {
+    // The foot with its kinds on one row and the readiness marks on the next:
+    // two lines, the gap between them, and the padding above and below.
+    assert.equal(
+      declaredOn(workspaceStylesheet, ".ig-zone[data-zone='canvas']", 'scroll-padding-block-end')?.value,
+      'calc(var(--ig-font-size-small) * var(--ig-line-height) * 2 + var(--ig-space-wide) + var(--ig-space) * 2)',
+    );
+  });
+
   it('shows the order’s own key only where no graph stands beside the order: folded, or under 640', () => {
     const css = withoutComments(workspaceStylesheet);
     assert.equal(declaredOn(css, '.ig-legend', 'display', [".ig-zone[data-zone='rail']"])?.value, 'none');
