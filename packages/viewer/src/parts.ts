@@ -1350,6 +1350,12 @@ export function switchedOff(switcher: LegendSwitch | undefined): ReadonlySet<Edg
   return new Set(off.map((kind) => kind.field));
 }
 
+/** Whether the reader turned off every kind a switch can turn off. A kind that always draws has no switch and does not count. */
+export function everyKindOff(switcher: LegendSwitch | undefined): boolean {
+  const switchable = switcher?.kind === 'switch' ? switcher.kinds.filter((kind) => kind.switchable) : [];
+  return switchable.length > 0 && switchable.every((kind) => !kind.on);
+}
+
 /** The legend past 8, in the shape its kinds call for. */
 function denseLegend(switcher: LegendSwitch): ElementSpec {
   return switcher.kind === 'switch' ? legendSwitch(switcher) : legendCounts(switcher.kinds);

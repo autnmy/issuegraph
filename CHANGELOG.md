@@ -4,6 +4,10 @@ Releases are recorded here. While the spec is a pre-1.0 draft, drafting churn li
 
 ## Unreleased
 
+- **`@issuegraph/viewer` `0.31.0`: with every kind of relationship turned off, the graph says so (#378).** **One new sentence; no option, token or command is added.**
+  - A host that cuts the document down to a picked issue and turns every kind off in `SceneOptions.legendSwitch` hands the graph an issue with no relationship. For an issue outside the order the graph then said "No relationships yet, so there is nothing to draw." and "1 issue has no relationships, so it is not drawn"; for a parked one it said "Nothing is in the order yet, so there is nothing to draw." All three were false. It says "Every kind of relationship is turned off. Turn one on below to see its lines.", and the switch stands under it.
+  - **Pinned** in `projections/graph-columns.test.ts` of the viewer and `workspace/neighbourhood.test.ts` of the editor.
+
 - **`@issuegraph/viewer` `0.31.0` and `@issuegraph/editor` `0.51.0`: the workspace's order has one head, and the row being worked is an order row (#366).** **The drawing changes for every caller; no option, token or command is added.**
   - The editor's rail drew the viewer's "Order preview" header, with the counts, under its own "Work order" head, so it said them twice. It draws the one head now: "7 ranked · 2 at a time".
   - The row being worked has the order row's columns, height and hairline: the progress dot where a rank would be, the title, then "#110 · Being worked · Review, 12m". The "now" badge, the word "working", the tint and the accent edge are gone. The number is never cut; on a narrow line the words after it end in an ellipsis, and the line's `title` has all of it. Selected, it has the fill and the edge of a selected order row, and `aria-current`. A graph card names a running issue in the same words.
