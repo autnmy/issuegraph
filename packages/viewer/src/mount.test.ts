@@ -54,6 +54,14 @@ describe('mountViewer', () => {
     assert.equal(reserialize(root), renderViewer(fixtureDocument).markup);
   });
 
+  it('draws the key itself, whatever detachLegend says, because it draws nothing beside its root', () => {
+    const { container } = mounted({ projection: 'graph', detachLegend: true });
+    const root = container.children[0];
+
+    assert.ok(root instanceof TestElement);
+    assert.equal(reserialize(root), renderViewer(fixtureDocument, { projection: 'graph' }).markup);
+  });
+
   it('appends exactly one element to the container', () => {
     assert.equal(mounted().container.children.length, 1);
   });
