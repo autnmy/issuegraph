@@ -728,21 +728,29 @@ describe('a receded element draws by colour roles and stroke opacity', () => {
     const station = /^\.ig-spine-station(?![\w-])/;
     const values = (...names: string[]): string[] => recededValues(station, ...names);
     const ownColourAtAlpha = (value: string): boolean => {
-      const mixed = /color-mix\([^;]*var\(--ig-station-[a-z-]+\)\s+(\d+(?:\.\d+)?)%/.exec(value);
+      const mixed = /color-mix\([^;]*var\(--ig-(?:station-[a-z-]+|state-progress)\)\s+(\d+(?:\.\d+)?)%/.exec(value);
       return mixed !== null && Number(mixed[1]) === RECEDE_ALPHA * 100;
     };
 
     assert.ok(recede.some((rule) => station.test(styledCompound(rule.selector))), 'no rule styles a receded station');
     assert.ok(values('border-color').some(ownColourAtAlpha), 'the receded ring is not its own station colour mixed at RECEDE_ALPHA');
     assert.ok(values('background', 'background-color').some(ownColourAtAlpha), 'the receded fill is not its own station colour mixed at RECEDE_ALPHA');
-    const filled = /\[data-fill=(['"]?)filled\1\]/;
+    const filled = /\[data-fill=(['"]?)(?:filled|working)\1\]/;
     const colours = (rules: readonly DeclaredRule[]): string[] =>
       rules.flatMap((rule) => rule.declarations.filter((one) => one.name === 'color').map((one) => one.value));
     const stationRules = recede.filter((rule) => station.test(styledCompound(rule.selector)));
     const filledColours = colours(stationRules.filter((rule) => filled.test(rule.selector)));
     const otherColours = colours(stationRules.filter((rule) => !filled.test(rule.selector)));
-    assert.deepEqual(filledColours, ['var(--ig-text)'], 'the rank numeral of a receded filled station is not --ig-text');
+    assert.deepEqual(filledColours, ['var(--ig-text)', 'var(--ig-text)'], 'the rank numeral of a receded filled station is not --ig-text');
     assert.deepEqual(otherColours, ['var(--ig-text-muted)'], 'the rank numeral of a receded ring, dashed or serialize station is not --ig-text-muted');
+  });
+
+  it('draws the station of a running issue in the progress colour, as its dot in the order and in the key', () => {
+    const drawn = (stamp: string): readonly (string | undefined)[] =>
+      ['background', 'border-color'].map((name) => declaredOn(viewerStylesheet, `.ig-spine-station[data-fill='working']${stamp}`, name)?.value);
+    assert.deepEqual(drawn(''), ['var(--ig-state-progress)', 'var(--ig-state-progress)']);
+    const faded = `color-mix(in srgb, var(--ig-state-progress) ${String(RECEDE_ALPHA * 100)}%, var(--ig-bg))`;
+    assert.deepEqual(drawn("[data-recede='true']"), [faded, faded]);
   });
 
   it('lets no recede rule select a kind or change a dash, a border style or a stroke width, so every kind keeps its dash', () => {
