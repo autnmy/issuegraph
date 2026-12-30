@@ -6,6 +6,7 @@ import { EDGE_FIELDS, type EdgeField, edgeIdentity, isSymmetricEdgeField } from 
 import { KEY_ATTRIBUTE, type ViewerHold, issueNumber, labelFrom, treatmentFor } from '@issuegraph/viewer';
 import { normalizeDocument, recedingOf } from '@issuegraph/viewer';
 import { makeEdge } from '@issuegraph/store';
+import { JSDOM } from 'jsdom';
 
 import { RELATE_KEY, keyIntent } from '../create/keys.ts';
 import { AUDIT_SEVERITY_ATTRIBUTE } from '../audit/surface.ts';
@@ -47,6 +48,9 @@ function graphFor(
 }
 
 const WORDS = { words: WORKSPACE_WORDS } as const;
+
+/** The readiness marks of the key, in its order. */
+const READINESS = ['Ready now', 'Ready after its blockers', 'Held', 'Being worked'];
 
 /** Every readable text node, in document order. */
 function textNodes(markup: string): string[] {
@@ -148,7 +152,7 @@ describe('the three zones render at their fixed positions', () => {
     // block reads, and the folded order its panel's state (#313).
     assert.match(
       result.markup,
-      /^<div class="ig-workspace" data-order="settled" data-canvas="strip" data-canvas-legend="[a-z]+" data-inspector="empty" data-order-panel="shut" data-tab="order">/,
+      /^<div class="ig-workspace" data-order="settled" data-canvas="strip" data-inspector="empty" data-order-panel="shut" data-tab="order">/,
     );
     assert.match(result.markup, /<\/div>$/);
   });
@@ -215,22 +219,34 @@ describe('the workspace rules its own seams, so no edge is drawn twice', () => {
     }
   });
 
-  it('docks every composed viewer\u2019s legend, so the key survives the scroll', () => {
-    // The key to five line styles and three station fills is what makes every
-    // row and every edge on this surface legible, and it sat below everything
-    // it explains — so the one thing a reader consults WHILE reading was the
-    // one thing they had to leave the reading to reach.
-    //
-    // DERIVED FROM THE MARKUP, like the frame above: a zone added later has to
-    // answer the same question rather than inherit an answer by omission.
-    const markup = renderWorkspace(backlogOf(8), WORDS).markup;
-    const roots = [...markup.matchAll(/<section class="ig-viewer [^"]*"[^>]*>/g)].map(
-      (match) => match[0],
-    );
-    assert.ok(roots.length > 0, 'no viewer is composed here, so this proves nothing');
-    for (const root of roots) {
-      assert.match(root, /data-legend="docked"/, `a composed viewer lets its legend scroll away: ${root}`);
+  it('ends the canvas zone with the key whatever it draws: the kinds while lines draw, the readiness marks always (#373)', () => {
+    const chain = backlogOf(8, { edges: [['blocked-by', 'i0002', 'i0001']] });
+    const cases: readonly (readonly [string, WorkspaceSelection, readonly string[]])[] = [
+      ['a line is drawn', { kind: 'issue', key: 'i0001' }, ['is blocked by']],
+      ['the picked issue has no line', { kind: 'issue', key: 'i0003' }, []],
+      ['nothing is picked, so the groups stand there', { kind: 'none' }, []],
+    ];
+    for (const [name, selection, kinds] of cases) {
+      const { document } = new JSDOM(renderWorkspace(chain, { ...WORDS, selection }).markup).window;
+      const canvas = document.querySelector('[data-zone="canvas"]') ?? assert.fail(`${name}: no canvas zone`);
+      assert.equal(canvas.querySelectorAll('.ig-legend').length, 1, `${name}: not one key`);
+      const foot = canvas.lastElementChild ?? assert.fail(`${name}: an empty zone`);
+      assert.ok(foot.matches('.ig-legend'), `${name}: the key does not end the zone`);
+      assert.deepEqual(
+        [...foot.querySelectorAll('.ig-legend-item > span:last-child')].map((words) => words.textContent),
+        [...kinds, ...READINESS],
+        name,
+      );
     }
+  });
+
+  it('follows the ranked rows with the readiness marks alone, before "Not in the order" (#373)', () => {
+    const { document } = new JSDOM(renderWorkspace(backlogOf(3), WORDS).markup).window;
+    const key = document.querySelector('[data-zone="rail"] > .ig-legend') ?? assert.fail('no key in the order');
+    assert.deepEqual([...key.querySelectorAll('.ig-legend-item > span:last-child')].map((words) => words.textContent), READINESS);
+    const rows = [...document.querySelectorAll('[data-zone="rail"] .ig-slot')];
+    assert.ok(rows.length > 0, 'no row is drawn, so this proves nothing');
+    for (const row of rows) assert.ok((row.compareDocumentPosition(key) & 4) !== 0, 'a ranked row stands after the key');
   });
 });
 
@@ -1881,10 +1897,15 @@ describe('the workspace splits the host facts between the header and the rail', 
     return { header: markup.slice(headerAt, railAt), rail: markup.slice(railAt, canvasAt) };
   }
 
-  it('keeps the order’s own tally and the NOW row in the rail', () => {
+  it('heads the rail once, with the order’s own count and cap, over the row being worked (#366)', () => {
     const { rail } = zones(renderWorkspace(HOSTED, WORDS).markup);
-    assert.match(rail, /<span class="ig-count-chip" data-count="ready">8 ready now · 2 at a time<\/span>/);
+    const head = /<span class="ig-order-count">([^<]*)<\/span>/.exec(rail)?.[1];
+    assert.equal(head, `8 ${WORDS.words.workOrderRanked} · 2 ${WORDS.words.workOrderAtATime}`);
+    assert.equal(rail.includes('ig-header'), false, 'the viewer draws a second header under the host’s');
+    assert.equal(/data-count="(?:ranked|ready|held)"/.test(rail), false, 'the rail says its counts twice');
     assert.match(rail, /<li class="ig-now-row" data-ig-group="i0003"/);
+    const picked = zones(renderWorkspace(HOSTED, { ...WORDS, selection: { kind: 'issue', key: 'i0003' } }).markup).rail;
+    assert.match(picked, /<li class="ig-now-row" data-ig-group="i0003" aria-current="true"/);
   });
 
   it('draws the adoption pair and the freshness stamp in §17a’s header, and only there', () => {
@@ -1963,9 +1984,9 @@ describe('the workspace splits the host facts between the header and the rail', 
     assert.equal(header.includes('nothing declares yet'), false, 'the note followed the counts up');
   });
 
-  it('draws one header per workspace, and none in the canvas', () => {
+  it('draws one header per workspace, and none of the viewer’s own', () => {
     const result = renderWorkspace(HOSTED, WORDS);
-    assert.equal((result.markup.match(/class="ig-header"/g) ?? []).length, 1);
+    assert.equal(result.markup.includes('class="ig-header"'), false);
     assert.equal((result.markup.match(/class="ig-workspace-header"/g) ?? []).length, 1);
     assert.equal((result.markup.match(/data-ig-command="refresh"/g) ?? []).length, 1);
   });
@@ -3097,7 +3118,7 @@ describe('the narrow tabs and the Related groups list', () => {
     assert.match(canvas, /<section class="ig-ladder" data-tier="listed">/);
     // "The legend switches go."
     assert.equal(canvas.includes('data-switch="true"'), false, 'the legend switch was drawn over the list');
-    assert.equal(markup.includes('data-canvas-legend="absent"'), true, 'the rail did not get its key back');
+    assert.match(canvas, /<div class="ig-legend"><span class="ig-legend-keys"/, 'the readiness marks did not stay');
     // The one line, in the host's words, over the list.
     // The issue as the board writes it; a key that is not all digits is drawn as written.
     const line = WORKSPACE_WORDS.listedByRelationship(74, 'i0001');

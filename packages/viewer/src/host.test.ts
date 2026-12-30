@@ -107,16 +107,13 @@ describe('the host-facts port', () => {
     const order = markup.indexOf('<ol class="ig-list" aria-label="work order"');
     assert.notEqual(now, -1);
     assert.ok(now < order, 'the NOW list is not above the order');
-    assert.match(markup, /<li class="ig-now-row" data-ig-group="110" aria-label="Tidy the changelog — Review · 12m">/);
-    // §16a's band is a two-line head like every other row: the title, and the
-    // identity and phase 2px beneath it. On one line at three different ends of
-    // the band — which is what shipped — the row being worked read as LESS
-    // structured than the queued rows under it.
-    assert.match(markup, /<span class="ig-now-mark" aria-hidden="true">now<\/span><div class="ig-row-head"><span class="ig-title">Tidy the changelog<\/span>/);
-    // THE KEY GIVES WAY, THE CLOCK DOES NOT (#219): the identity and the phase
-    // and elapsed time are two spans, so a long key cannot cut the clock.
-    assert.match(markup, /<span class="ig-now-meta" title="#110 · Review · 12m"><span class="ig-id">[^]*?<\/span><span class="ig-now-clock"> · Review · 12m<\/span><\/span><\/div>/);
-    assert.match(markup, /<span class="ig-now-phase"><span class="ig-now-pulse" aria-hidden="true"><\/span>working<\/span>/);
+    // AN ORDER ROW WITH NO RANK (#366): its dot where a row's dot stands, the
+    // title, and "#110 · Being worked · Review, 12m" under it. No badge before
+    // the title and no word after it.
+    const row = /<li class="ig-now-row" data-ig-group="110">([^]*?)<\/li>/.exec(markup)?.[1] ?? '';
+    assert.match(row, /^<div class="ig-rank-cell" aria-hidden="true"><span class="ig-station" data-fill="working"[^>]*><\/span><\/div><div class="ig-row-head"><span class="ig-title">Tidy the changelog<\/span>/);
+    assert.match(row, /<span class="ig-now-meta" title="#110 · Being worked · Review, 12m"><span class="ig-id">[^]*?<\/span><span class="ig-now-clock"> · Being worked · Review, 12m<\/span><\/span><\/div>$/);
+    assert.equal(/>(?:now|working)</.test(row), false, 'the row still draws the badge or the word at its end');
     // ONE ELEMENT PER KEY CARRIES THE FOCUS ATTRIBUTE. 110 also holds no slot
     // here, but a running issue that did would otherwise be indexed twice.
     const focusRows = markup.match(/data-ig-key="110"/g) ?? [];
@@ -128,7 +125,14 @@ describe('the host-facts port', () => {
     const graph = renderViewer(hostedFixtureDocument, { projection: 'graph' }).markup;
     assert.equal(graph.includes('<ol class="ig-now"'), false, 'the graph still draws the NOW band');
     assert.match(graph, /<div class="ig-card" data-column="spine" data-held="false" data-now="true"/);
-    assert.match(graph, /<span class="ig-spine-station" data-fill="filled"[^>]*aria-label="working now"/);
+    assert.match(graph, /<span class="ig-spine-station" data-fill="working"[^>]*aria-label="working now"/);
+  });
+
+  it('marks the NOW row of a selected issue as an order row is marked (#366)', () => {
+    const marked = /<li class="ig-now-row" data-ig-group="110" aria-current="true">/;
+    assert.match(renderViewer(hostedFixtureDocument, { selected: '110' }).markup, marked);
+    assert.match(renderViewer(hostedFixtureDocument, { selected: ['103', '110'] }).markup, marked);
+    assert.equal(marked.test(renderViewer(hostedFixtureDocument, { selected: '103' }).markup), false);
   });
 
   it('keeps the NOW row out of the focus order and the navigable set', () => {
@@ -158,13 +162,11 @@ describe('the host-facts port', () => {
       tree,
       /<p class="ig-caveat" data-caveat="disagree"><span class="ig-turn" aria-hidden="true">↳<\/span><span>Using label:P3 \(your mapping\) · frontmatter says <s class="ig-strike">priority: 1<\/s><\/span><\/p>/,
     );
-    // A GRAPH CARD DRAWS THE CHIP AND CARRIES THE SENTENCE ON ITS NAME. The
-    // card grows with its contents now, so the chip fits; the sentence stays on
-    // the label and the tooltip, because the list projection prints it and
-    // §16b's spine card draws a chip.
+    // A GRAPH CARD CARRIES THE SENTENCE ON ITS NAME AND ITS TOOLTIP: its two
+    // lines hold the title, the number and one fact, and the list prints the rest.
     const graph = renderViewer(hostedFixtureDocument, { projection: 'graph' }).markup;
     assert.match(graph, /data-ig-key="103"[^>]*aria-label="[^"]*estimated: query 5/);
-    assert.match(graph, /data-ig-key="103"[^>]*title="estimated: query 5/);
+    assert.match(graph, /data-ig-key="103"[^>]*title="[^"]*estimated: query 5/);
     // AND A NODE THE RAIL DOES NOT LABEL carries it too: a footer (tracker-held)
     // issue has no rail row, so its canvas node is the only mark the graph draws
     // for it — the caveat rides that node's name beside the hold reason.

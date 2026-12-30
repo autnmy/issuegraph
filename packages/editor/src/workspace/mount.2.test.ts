@@ -281,18 +281,13 @@ describe('under 640 the workspace selection is one issue', () => {
   });
 });
 
-describe("the rail's width watch comes from the root element's document (#290)", () => {
-  it("builds the rail's observer from the jsdom window, with no global ResizeObserver", async () => {
+describe("the mount's width watch comes from the root element's document (#290)", () => {
+  it("builds the root's observer from the jsdom window, with no global ResizeObserver", async () => {
     assert.equal(typeof globalThis.ResizeObserver, 'undefined', 'this case needs a test runner with no global ResizeObserver');
     const { element, handle, watches } = await mountNarrowRule({ box: { width: 1440, height: 900 } });
     try {
       await flush();
-      const rail = element.querySelector('[data-zone="rail"]');
-      assert.ok(rail !== null, 'no rail zone is drawn');
-      assert.ok(
-        watches().some((watch) => watch.observed.includes(rail)),
-        "no observer from the root element's window watches the rail",
-      );
+      assert.deepEqual(watches().map((watch) => watch.observed), [[element]], 'the root element is not the one box watched');
     } finally {
       handle.destroy();
     }

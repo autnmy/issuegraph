@@ -216,7 +216,7 @@ describe('the canvas around a selection', () => {
       ['serialize-with', 'false', 'serializes with 4'],
       ['decomposed-from', 'false', 'was decomposed from 1'],
     ]);
-    assert.match(legend, new RegExp(`<span class="ig-legend-drawn">${WORKSPACE_WORDS.relationshipsDrawn(12, 17)}</span></div>`));
+    assert.match(legend, new RegExp(`<span class="ig-legend-drawn">${WORKSPACE_WORDS.relationshipsDrawn(12, 17)}</span><span class="ig-legend-keys"`));
   });
 
   it('past 8 with serialize-with switched on: its lines and its four neighbours join', () => {
@@ -248,6 +248,19 @@ describe('the canvas around a selection', () => {
     assert.ok(canvas.includes(`data-ig-key="${key(17)}"`), 'the parent was not drawn');
     assert.ok(canvas.includes(WORKSPACE_WORDS.relationshipsDrawn(13, 17)));
     assert.match(canvas, /aria-pressed="true" data-ig-command="legend-kind" data-ig-value="decomposed-from"/);
+  });
+
+  it('past 8 with every kind switched off, for an issue outside the order: says so, and never that it has no relationships (#378)', () => {
+    const slots = BOARD.order.slots.filter((slot) => slot.lead !== SELECTED);
+    const outside = { ...BOARD, order: { ...BOARD.order, slots } };
+    // blocked-by is on at first, so one press turns the last kind off.
+    const canvas = canvasOf(
+      renderWorkspace(outside, { words: WORKSPACE_WORDS, selection: ISSUE, switchedKinds: ['blocked-by'] }).markup,
+    );
+    assert.ok(canvas.includes(WORKSPACE_WORDS.relationshipsDrawn(0, 17)), 'a kind is still on');
+    assert.match(canvas, /<p class="ig-empty">All lines are turned off\. Turn on a kind below to see its lines\.<\/p>/);
+    assert.doesNotMatch(canvas, /No relationships yet|has no relationships/);
+    assert.match(canvas, /aria-pressed="false" data-ig-command="legend-kind" data-ig-value="blocked-by"/);
   });
 });
 
@@ -367,10 +380,10 @@ describe('the legend past 8, by how many kinds switch (Design q351)', () => {
     assert.equal(canvas.includes('data-switch="true"'), false, 'a switch with nothing to choose');
     assert.equal(canvas.includes(WORKSPACE_WORDS.relationshipsToDraw), false, 'the switch’s group was named');
     assert.equal(canvas.includes('ig-legend-drawn'), false, 'a drawn figure with nothing to choose');
-    assert.equal(canvas.includes('ig-legend-keys'), false, 'the readiness key came back');
+    assert.match(canvas, /<span class="ig-legend-keys"/, 'the order’s dots lost their key');
     assert.match(canvas, /<fieldset class="ig-legend" aria-label="Relationships">/);
     // The board's plain entry: swatch, words and count, as a switch draws them, with no glyph.
-    assert.deepEqual(entries(canvas, 'fieldset.ig-legend .ig-legend-item'), [
+    assert.deepEqual(entries(canvas, 'fieldset.ig-legend > .ig-legend-item'), [
       ['span', 'no control', 'goes together with 3'],
       ['span', 'no control', 'is a duplicate of 7'],
     ]);

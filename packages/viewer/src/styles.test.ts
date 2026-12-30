@@ -44,7 +44,7 @@ function specificity(selector: string): number {
 describe('the structural stylesheet', () => {
 
   it('gives a selected canvas node a visible state, not just aria-current', () => {
-    // Only the rail rows had a selected look, so clicking a gutter, excluded or
+    // Only the rail rows had a selected look, so clicking an outside, excluded or
     // tracker-held node set `aria-current` on the SVG group and changed nothing
     // a reader could see — and a pointer does not normally raise
     // `:focus-visible`, so the channel most likely to make that selection had no
@@ -659,7 +659,7 @@ describe('a receded element draws by colour roles and stroke opacity', () => {
     assert.deepEqual(offenders, [], 'these rules fade a receded node, or something above it, by opacity or filter');
   });
 
-  it('dims no viewer text by opacity, and colours the held card and the right-column card with --ig-text-muted instead', () => {
+  it('dims no viewer text by opacity, and colours the held card and the outside card with --ig-text-muted instead', () => {
     // "No text in either package is dimmed by opacity"
     // The property name is compared exactly, so stroke-opacity and fill-opacity neither fail this nor hide a bare opacity.
     assert.deepEqual(
@@ -675,7 +675,7 @@ describe('a receded element draws by colour roles and stroke opacity', () => {
     // "Replace the opacity on text at packages/viewer/src/styles.ts:1030, :1445 and :1456 with `--ig-text-muted` colour, keeping the dashed borders."
     // A HELD ROW LEFT THIS LIST WITH #296: its dot is the whole mark, so its
     // text reads as any row's, pinned in the #296 block below.
-    for (const target of [`.ig-card[data-column='right']`, `.ig-card[data-held='true']`]) {
+    for (const target of [`.ig-card[data-column='outside']`, `.ig-card[data-held='true']`]) {
       assert.ok(
         sheet.some(
           (rule) =>
@@ -728,21 +728,29 @@ describe('a receded element draws by colour roles and stroke opacity', () => {
     const station = /^\.ig-spine-station(?![\w-])/;
     const values = (...names: string[]): string[] => recededValues(station, ...names);
     const ownColourAtAlpha = (value: string): boolean => {
-      const mixed = /color-mix\([^;]*var\(--ig-station-[a-z-]+\)\s+(\d+(?:\.\d+)?)%/.exec(value);
+      const mixed = /color-mix\([^;]*var\(--ig-(?:station-[a-z-]+|state-progress)\)\s+(\d+(?:\.\d+)?)%/.exec(value);
       return mixed !== null && Number(mixed[1]) === RECEDE_ALPHA * 100;
     };
 
     assert.ok(recede.some((rule) => station.test(styledCompound(rule.selector))), 'no rule styles a receded station');
     assert.ok(values('border-color').some(ownColourAtAlpha), 'the receded ring is not its own station colour mixed at RECEDE_ALPHA');
     assert.ok(values('background', 'background-color').some(ownColourAtAlpha), 'the receded fill is not its own station colour mixed at RECEDE_ALPHA');
-    const filled = /\[data-fill=(['"]?)filled\1\]/;
+    const filled = /\[data-fill=(['"]?)(?:filled|working)\1\]/;
     const colours = (rules: readonly DeclaredRule[]): string[] =>
       rules.flatMap((rule) => rule.declarations.filter((one) => one.name === 'color').map((one) => one.value));
     const stationRules = recede.filter((rule) => station.test(styledCompound(rule.selector)));
     const filledColours = colours(stationRules.filter((rule) => filled.test(rule.selector)));
     const otherColours = colours(stationRules.filter((rule) => !filled.test(rule.selector)));
-    assert.deepEqual(filledColours, ['var(--ig-text)'], 'the rank numeral of a receded filled station is not --ig-text');
+    assert.deepEqual(filledColours, ['var(--ig-text)', 'var(--ig-text)'], 'the rank numeral of a receded filled station is not --ig-text');
     assert.deepEqual(otherColours, ['var(--ig-text-muted)'], 'the rank numeral of a receded ring, dashed or serialize station is not --ig-text-muted');
+  });
+
+  it('draws the station of a running issue in the progress colour, as its dot in the order and in the key', () => {
+    const drawn = (stamp: string): readonly (string | undefined)[] =>
+      ['background', 'border-color'].map((name) => declaredOn(viewerStylesheet, `.ig-spine-station[data-fill='working']${stamp}`, name, ['.ig-viewer', '.ig-stage'])?.value);
+    assert.deepEqual(drawn(''), ['var(--ig-state-progress)', 'var(--ig-state-progress)']);
+    const faded = `color-mix(in srgb, var(--ig-state-progress) ${String(RECEDE_ALPHA * 100)}%, var(--ig-bg))`;
+    assert.deepEqual(drawn("[data-recede='true']"), [faded, faded]);
   });
 
   it('lets no recede rule select a kind or change a dash, a border style or a stroke width, so every kind keeps its dash', () => {
@@ -768,14 +776,14 @@ describe('a receded element draws by colour roles and stroke opacity', () => {
  * The recede rules win by their place in the sheet, not by luck.
  *
  * A receded card or station has to look the same whichever variant it is —
- * held, unit, gutter, now, filled, dashed — so every recede rule must come
+ * held, unit, outside, now, filled, dashed — so every recede rule must come
  * after, and be at least as specific as, every other rule that sets the same
  * property on the same element. The competitors are found by reading the
  * sheet, so a variant added later is checked without anyone listing it here.
  */
 describe('the recede rules win over every card and station variant', () => {
   /** The elements whose recede rules must win: the card, its labels, the footer title, the station and the list rows. */
-  const RECEDE_ORDER_TARGETS = ['.ig-card', '.ig-title', '.ig-id', '.ig-hold', '.ig-unit-note', '.ig-spine-station', '.ig-slot', '.ig-footer-row'];
+  const RECEDE_ORDER_TARGETS = ['.ig-card', '.ig-title', '.ig-id', '.ig-hold', '.ig-spine-station', '.ig-slot', '.ig-footer-row'];
 
   interface RecedeOrderMember {
     readonly selector: string;
@@ -1207,18 +1215,14 @@ describe('the chrome the export draws differently, drawn as the export draws it 
     assert.deepEqual(blindTo('.ig-badge', TAG_TYPE, MONO_OR_MICRO), []);
   });
 
-  it('draws the unit label and its note in sentence case in the sans, with no fill and no tracking', () => {
+  it('draws the unit label in sentence case in the sans, with no fill and no tracking', () => {
     const LABEL = { 'font-family': 'var(--ig-font-ui)', 'font-size': 'var(--ig-font-size-small)', 'font-weight': 'var(--ig-weight-medium)' };
-    const NOTE = { 'font-family': 'var(--ig-font-ui)', 'font-size': 'var(--ig-font-size-small)' };
     assert.deepEqual(typeMisses(viewerStylesheet, ['.ig-unit-pill'], LABEL), []);
-    assert.deepEqual(typeMisses(viewerStylesheet, ['.ig-unit-note'], NOTE), []);
     // READ WHERE THE LABEL SITS, inside a row's unit mark, so the rule that
     // clears a selected graph card's children does not stand in for it.
     const inside = ['.ig-viewer', '.ig-slot', '.ig-unit-mark'];
-    for (const target of ['.ig-unit-pill', '.ig-unit-note']) {
-      for (const property of ['text-transform', 'letter-spacing', 'background']) {
-        assert.equal(declaredOn(viewerStylesheet, target, property, inside), undefined, `${target} still sets ${property}`);
-      }
+    for (const property of ['text-transform', 'letter-spacing', 'background']) {
+      assert.equal(declaredOn(viewerStylesheet, '.ig-unit-pill', property, inside), undefined, `the label still sets ${property}`);
     }
     assert.deepEqual(blindTo('.ig-unit-pill', LABEL, MONO_OR_MICRO), []);
   });
@@ -1300,7 +1304,8 @@ describe('the chrome the export draws differently, drawn as the export draws it 
     assert.equal(declaredOn(css, chip, 'block-size')?.value, 'calc(var(--ig-space) * 2)');
     assert.equal(declaredOn(css, chip, 'border-radius')?.value, 'var(--ig-space)');
     // A BLOCK TAKES THE CARD'S CORNER.
-    assert.equal(declaredOn(css, ".ig-skeleton-block[data-shape='card']", 'border-radius')?.value, 'var(--ig-radius-large)');
+    assert.equal(declaredOn(css, ".ig-skeleton-block[data-shape='card']", 'border-radius')?.value, 'var(--ig-radius)');
+    assert.equal(declaredOn(css, '.ig-card', 'border-radius')?.value, 'var(--ig-radius)');
   });
 });
 
@@ -1376,8 +1381,7 @@ describe('the tag, the rank, the unit count and the legend, as the export draws 
         assert.equal(declaredOn(viewerStylesheet, target, property, CARD)?.value, expected, `${target} reads ${property}`);
       }
     }
-    // THE WORDS STAY AT THE SMALL ROLE IN THE SANS, which is the size the
-    // graph's packer measures them at; the overflow count keeps the body size
+    // THE WORDS STAY AT THE SMALL ROLE IN THE SANS; the overflow count keeps the body size
     // every count takes, pinned with the counts above.
     for (const target of SECOND.filter((one) => one !== '.ig-badge[data-omitted]')) {
       assert.equal(declaredOn(viewerStylesheet, target, 'font-size', CARD)?.value, 'var(--ig-font-size-small)', `${target} left the small role`);
@@ -1449,11 +1453,8 @@ describe('the tag, the rank, the unit count and the legend, as the export draws 
     );
   });
 
-  it('draws the legend bar on no ground of its own, and a docked one on the root ground', () => {
+  it('draws the legend bar on no ground of its own', () => {
     assert.equal(declaredOn(viewerStylesheet, '.ig-legend', 'background', ['.ig-viewer']), undefined, 'the legend bar still paints a ground');
-    // DOCKED, IT IS STICKY OVER ROWS THAT SCROLL BENEATH IT, so it takes the
-    // root's ground rather than letting them show through.
-    assert.equal(declaredOn(viewerStylesheet, '.ig-legend', 'background', [".ig-viewer[data-legend='docked']"])?.value, 'var(--ig-bg)');
   });
 });
 
@@ -1489,9 +1490,17 @@ describe('the legend, the held row, the footer group and issue numbers, as the e
     }
   });
 
+  it('keeps each readiness label whole and its dot round, and wraps between labels (Design, note 96)', () => {
+    const inside = ['.ig-legend', '.ig-legend-keys', '.ig-legend-item'];
+    assert.equal(declaredOn(viewerStylesheet, '.ig-legend-keys', 'flex-wrap', ['.ig-legend'])?.value, 'wrap');
+    assert.equal(declaredOn(viewerStylesheet, '.ig-legend-item', 'white-space', inside.slice(0, 2))?.value, 'nowrap');
+    assert.equal(declaredOn(viewerStylesheet, '.ig-station', 'flex', inside)?.value, 'none');
+    assert.equal(declaredOn(viewerStylesheet, '.ig-station', 'box-sizing', inside)?.value, 'border-box', 'a dot outside a viewer');
+  });
+
   it('draws all four readiness keys at the export\u2019s eight (q303)', () => {
     const inside = ['.ig-viewer', '.ig-legend', '.ig-legend-keys', '.ig-legend-item'];
-    for (const target of [".ig-station[data-fill='filled']", ".ig-station[data-fill='hollow']", ".ig-station[data-fill='dashed']", '.ig-legend-working']) {
+    for (const target of [".ig-station[data-fill='filled']", ".ig-station[data-fill='hollow']", ".ig-station[data-fill='dashed']", ".ig-station[data-fill='working']"]) {
       for (const property of ['block-size', 'inline-size']) {
         assert.equal(declaredOn(viewerStylesheet, target, property, inside)?.value, 'var(--ig-space-snug)', `${target} ${property}`);
       }
@@ -1501,13 +1510,43 @@ describe('the legend, the held row, the footer group and issue numbers, as the e
   });
 
   it('draws work in flight in the progress state, not the accent "Ready now" shares', () => {
-    const places: readonly (readonly [string, readonly string[]])[] = [
-      ['.ig-legend-working', ['.ig-viewer', '.ig-legend', '.ig-legend-keys', '.ig-legend-item']],
-      ['.ig-now-pulse', ['.ig-viewer', '.ig-now', '.ig-now-row', '.ig-now-phase']],
-    ];
-    for (const [target, inside] of places) {
-      assert.equal(declaredOn(viewerStylesheet, target, 'background', inside)?.value, 'var(--ig-state-progress)', target);
+    const target = ".ig-station[data-fill='working']";
+    for (const inside of [
+      ['.ig-viewer', '.ig-legend', '.ig-legend-keys', '.ig-legend-item'],
+      ['.ig-viewer', '.ig-now', '.ig-now-row', '.ig-rank-cell'],
+    ]) {
+      assert.equal(declaredOn(viewerStylesheet, target, 'background', inside)?.value, 'var(--ig-state-progress)', inside.at(-1));
     }
+  });
+
+  it('draws the row being worked as an order row: its columns, its padding, and no ground of its own (#366)', () => {
+    const now = ['.ig-viewer', '.ig-now'];
+    const order = ['.ig-viewer', '.ig-list'];
+    for (const property of ['grid-template-columns', 'padding', 'min-height', 'border-bottom']) {
+      const drawn = declaredOn(viewerStylesheet, '.ig-now-row', property, now)?.value;
+      assert.ok(drawn !== undefined, `the row states no ${property}`);
+      assert.equal(drawn, declaredOn(viewerStylesheet, '.ig-slot', property, order)?.value, property);
+    }
+    for (const property of ['background', 'box-shadow']) {
+      assert.equal(declaredOn(viewerStylesheet, '.ig-now-row', property, now), undefined, `the row draws a ${property}`);
+    }
+  });
+
+  it('gives the selected row being worked the fill and the edge of a selected order row (#366)', () => {
+    for (const property of ['background-color', 'box-shadow']) {
+      const drawn = declaredOn(viewerStylesheet, ".ig-now-row[aria-current='true']", property, ['.ig-viewer', '.ig-now'])?.value;
+      assert.ok(drawn !== undefined, `the selected row states no ${property}`);
+      assert.equal(drawn, declaredOn(viewerStylesheet, ".ig-slot[aria-current='true']", property, ['.ig-viewer', '.ig-list'])?.value, property);
+    }
+  });
+
+  it('never cuts the number of the issue being worked: the words after it end in an ellipsis (#366)', () => {
+    const inside = ['.ig-viewer', '.ig-now', '.ig-now-row', '.ig-row-head', '.ig-now-meta'];
+    // A number longer than the row itself still ends at the row's edge.
+    assert.equal(declaredOn(viewerStylesheet, '.ig-now-meta', 'overflow', inside.slice(0, -1))?.value, 'hidden');
+    assert.equal(declaredOn(viewerStylesheet, '.ig-id', 'flex', inside)?.value, 'none');
+    assert.equal(declaredOn(viewerStylesheet, '.ig-now-clock', 'text-overflow', inside)?.value, 'ellipsis');
+    assert.equal(declaredOn(viewerStylesheet, '.ig-now-clock', 'min-width', inside)?.value, '0');
   });
 
   it('heads the group "Not in the order" with a bare count, draws no lede, and no second line of reasons', () => {

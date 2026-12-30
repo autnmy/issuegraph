@@ -201,9 +201,8 @@ export const METRIC_TOKENS = Object.freeze([
   // content grows against.
   '--ig-row-min-height',
   '--ig-row-padding-block',
-  // The accent rail a banded row carries down its leading edge (§16a's
-  // WORKING NOW band, `inset 3px 0 0`). It pairs with `--ig-tint-wash`: the
-  // wash is the band's fill and this is its edge.
+  // The accent rail a banded row carries down its leading edge: a selected
+  // row's, since the row being worked lost its band (#366).
   '--ig-band-rail',
   // §16a's rank TRACK, `grid-template-columns: 34px 1fr`. It is a column width
   // rather than a derived one because the frame fixes it: the rank figure and
@@ -223,8 +222,7 @@ export const METRIC_TOKENS = Object.freeze([
   '--ig-row-title-line',
   '--ig-row-meta-line',
   '--ig-row-line-gap',
-  // §16b's spine furniture: the station disc that sits ON the spine line, and
-  // the line height a card's own height is counted in.
+  // §16b's station disc that sits ON the spine line.
   '--ig-station-box',
   '--ig-card-line',
   // The panel title's own line height (#293), the pair of the type step above.
@@ -370,7 +368,7 @@ export const defaultTheme: Theme = Object.freeze({
     '--ig-font-size-small': '12px',
     '--ig-line-height': '1.45',
     // §16a draws a relationship badge at 10px and an uppercase status pill
-    // ("now", "⧉ one unit · 2 issues") at 9.5px. Both are read values, not a
+    // ("⧉ one unit · 2 issues") at 9.5px. Both are read values, not a
     // ratio continued downward — the design does not run a scale here.
     '--ig-font-size-micro': '10px',
     '--ig-font-size-pill': '9.5px',
@@ -386,10 +384,10 @@ export const defaultTheme: Theme = Object.freeze({
     '--ig-weight-heavy': '700',
     // "Order preview", the panel's own label, at 11px uppercase.
     '--ig-tracking-label': '0.14em',
-    // §16b's column headers — "The work order ↓", "Explains the order", "Not
-    // worked" — which name a group WITHIN a frame rather than the frame.
+    // The graph's column header, "The work order ↓", which names a group WITHIN
+    // a frame rather than the frame.
     '--ig-tracking-group': '0.1em',
-    // §16a's status pill ("now") and its unit badge ("⧉ one unit · 2 issues"),
+    // §16a's status pill and its unit badge ("⧉ one unit · 2 issues"),
     // both 9.5px uppercase and sitting in the same list at DIFFERENT tracking.
     // That pair is the reason tracking is its own axis here: it cannot be
     // derived from the size, because these two share one.
@@ -442,34 +440,20 @@ export const defaultTheme: Theme = Object.freeze({
     // a host scaling the type up needs the arrowheads to follow.
     '--ig-terminal-length': 9,
     '--ig-terminal-width': 8,
-    // §16b's own column widths: a 250px left gutter, a 330px spine card and a
-    // 270px right gutter, inside an 1180px panel. One gutter token serves both
-    // sides — the frame's 20px difference between them carries no stated
-    // meaning, and two tokens would ask a host to reproduce an asymmetry it
-    // cannot read a reason for. The sum lands the canvas at 1164, which is the
-    // frame's panel less its own border and scroll allowance.
+    // UNREAD SINCE #373: the graph keeps no column left of the order, and what
+    // stands outside it takes the order's own card width. It stays in the
+    // contract, because a host theme built against it must keep resolving.
     '--ig-gutter-width': 260,
-    '--ig-spine-width': 330,
+    // The width of every graph card, 200, in the order and outside it (#373).
+    '--ig-spine-width': 200,
     // The advance width of one character at `--ig-font-size` in the mono face.
     // Layout measures text with it, so a host changing the type scale changes
     // this too and the boxes stay around their contents.
     '--ig-char-width': 7.8,
     // The AVERAGE advance of one character in the LABEL face at
-    // `--ig-font-size-small` — a different face and a different size from
-    // `--ig-char-width`, which is documented as the MONO advance at
-    // `--ig-font-size`. Measuring one with the other is what let a wide-glyph
-    // title overflow its node: 24 all-capital characters "fitted" 187.2px of
-    // room and drew about 240px, straight across the routing channel.
-    //
-    // AN AVERAGE, because `labelWidth` scales it per character class rather than
-    // assuming every glyph is the same width — see `labelWidth` there. A flat
-    // CEILING was tried and is wrong in the other direction: at the widest
-    // glyph's advance, ordinary titles truncate at roughly half their length,
-    // which this package's own fixtures caught immediately.
-    //
-    // 6.6 SINCE THE SMALL SIZE MOVED FROM 11 TO 12 (#293): the 6 it was, scaled
-    // by 12/11 and rounded UP, because this is a reservation and one that
-    // reserves too little is overlapped by the next rank.
+    // `--ig-font-size-small`. UNREAD SINCE #373: a card's title is one line that
+    // the browser cuts, so no width is estimated. It stays in the contract, as
+    // `--ig-gutter-width` does.
     '--ig-label-char-width': 6.6,
     '--ig-focus-ring': 2,
     // Read off §16a: 2px between a row title and its metadata, 8px between the
@@ -491,7 +475,7 @@ export const defaultTheme: Theme = Object.freeze({
     // §16a's rank row is `padding: 13px 20px`. The block half is what a
     // content-sized row grows against; the inline half is `--ig-space-wide`.
     '--ig-row-padding-block': 13,
-    // §16a's WORKING NOW band, `box-shadow: inset 3px 0 0 var(--cyan)`.
+    // Read off §16a's band, `box-shadow: inset 3px 0 0 var(--cyan)`.
     '--ig-band-rail': 3,
     // §16a's rank track, read straight off `grid-template-columns: 34px 1fr`.
     '--ig-rank-column': 34,
@@ -536,13 +520,8 @@ export const defaultTheme: Theme = Object.freeze({
     '--ig-row-line-gap': 0,
     // §16b's station disc, 26px across on the spine.
     '--ig-station-box': 26,
-    // One line of text inside a §16b node card, which is what lets the layout
-    // give a card a height WITHOUT measuring one. A card's contents are known
-    // — a title that may wrap, an identity, a badge row — so its height is a
-    // count of lines times this. Chosen as a CEILING on the compact size times
-    // the line height (12.5 x 1.45 = 18.1), for the reason `measureLabel` gives
-    // about its own metric: a card that reserves slightly too much leaves a
-    // gap, and one that reserves too little overlaps the row beneath it.
+    // One line of a graph card when its height was counted from its text. UNREAD
+    // SINCE #373, and in the contract as `--ig-gutter-width` is.
     '--ig-card-line': 18,
     // The panel title's line, 20, as the export's compact tier sets it.
     '--ig-panel-title-line': 20,
@@ -557,7 +536,7 @@ export const defaultTheme: Theme = Object.freeze({
     // default on a blocked-by.
     '--ig-tint-fill': '8%',
     '--ig-tint-border': '30%',
-    // §16a's WORKING NOW band, `background: rgba(23,188,238,.05)`.
+    // Read off §16a's band, `background: rgba(23,188,238,.05)`.
     '--ig-tint-wash': '5%',
     // §16a's rank-2 row, `background: rgba(23,188,238,.03)` — the ONE row that
     // carries a fill, and it carries it because it is the `together-with`

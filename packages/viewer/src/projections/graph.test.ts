@@ -5,8 +5,8 @@ import { edgeIdentity } from '@issuegraph/core';
 
 import { paperTheme } from '../acceptance.test.ts';
 import { type ViewerDocument, normalizeDocument } from '../document.ts';
-import { edgeGeometry, layoutGraph, measureLabel } from '../layout.ts';
-import { type LegendSwitch, cardBlocks } from '../parts.ts';
+import { edgeGeometry, layoutGraph } from '../layout.ts';
+import type { LegendSwitch } from '../parts.ts';
 import { type ElementSpec, renderMarkup } from '../element.ts';
 import {
   crowdedDocument,
@@ -311,17 +311,13 @@ describe('the graph projection', () => {
     );
   });
 
-  it('heads each column with what it is for', () => {
-    // Without them the gutters read as two more piles of issues rather than as
-    // the two answers the spine deliberately keeps off itself.
-    const markup = render();
-    assert.match(markup, /<span class="ig-column-head" data-column="left"[^>]*>Explains the order</);
-    assert.match(markup, /<span class="ig-column-head" data-column="spine"[^>]*>The work order ↓</);
-    assert.match(markup, /<span class="ig-column-head" data-column="right"[^>]*>Not worked</);
+  it('heads the order, and no other column', () => {
+    const heads = [...render().matchAll(/<span class="ig-column-head"[^>]*>([^<]*)</g)].map((match) => match[1]);
+    assert.deepEqual(heads, ['The work order ↓']);
   });
   it('reaches every subject the linear projection does, so selection survives a toggle', () => {
     // NOT AN IDENTICAL ORDER, and the difference is the point: the graph DRAWS
-    // things the list does not — a gutter card for an open blocker outside the
+    // things the list does not — a card for an open blocker outside the
     // order — and a key it draws with no way to reach it by keyboard is the
     // defect three rounds of review kept re-finding. So the list's subjects are
     // a SUBSET, and the extras are the ones only this projection has.
@@ -329,7 +325,7 @@ describe('the graph projection', () => {
     for (const key of ['102', '101', '103', '105', '106']) {
       assert.ok(graph.has(key), `${key} is in the list's order and not in the graph's`);
     }
-    assert.ok(graph.has('other/repo#7'), 'the gutter card is unreachable by keyboard');
+    assert.ok(graph.has('other/repo#7'), 'the outside card is unreachable by keyboard');
   });
   it('carries a hold reason the rail does not draw', () => {
     // The rail draws only the non-footer slots, so a TRACKER-HELD slot is
@@ -470,11 +466,10 @@ describe('the graph projection', () => {
     assert.equal(/title=""/.test(markup), false, 'a slot with no holds got an empty tooltip');
   });
 
-  it('draws a long title in full, wrapped, rather than fitting it to a box', () => {
-    // THE ACCEPTANCE CRITERION, and the defect this pass exists to remove: an
-    // SVG label neither wraps nor clips, so every title was run through a width
-    // fit and came out as "Retype the ca…". An HTML card wraps, so nothing
-    // truncates — by construction, not by choosing a wider box.
+  it('writes a long title whole and leaves the cut to the stylesheet', () => {
+    // THE MARKUP NEVER CUTS A TITLE: the browser does, at the width the font
+    // really has, so what is read aloud, copied or shown on hover is the whole
+    // of it. `graph-columns.test.ts` holds the row's `title` and its name.
     const long = 'A title far longer than any column this layout will ever allocate to a node';
     const markup = renderMarkup(
       scene({
@@ -489,119 +484,75 @@ describe('the graph projection', () => {
     );
 
     assert.match(markup, new RegExp(`<span class="ig-title">${long}</span>`));
-    assert.equal(markup.includes('\u2026'), false, 'something was still truncated');
+    assert.equal(markup.includes('\u2026'), false, 'the markup cut a title');
+    assert.match(viewerStylesheet, /\.ig-card \.ig-title \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/);
   });
-  it('draws exactly the blocks the height rule counted — the guard on a four-time defect', () => {
-    // THE CLASS, PINNED. A card's height is COUNTED by the layout before
-    // anything renders, and its contents are BUILT by this projection; two
-    // functions, one shape. Four times running a block was added to the drawing
-    // and not to the count — the badge row wrapped and was charged one line, a
-    // unit in the gutter was sized as a single issue, the unit branch returned
-    // before the notes, and the NOW banner was added with no allowance at all —
-    // and every one of them overran the box the arcs were anchored to.
-    //
-    // Both now read one description. This asserts they still do: a block added
-    // to the card that `cardBlocks` does not know about fails HERE, rather than
-    // as an overlap somebody notices on a screenshot.
+  it('draws the two lines, or the unit, that the card height is summed from', () => {
+    // A card's height is SUMMED by the layout before anything renders and its
+    // contents are BUILT here: two functions, one shape. A line added to one
+    // alone overruns the box the lines are anchored to.
     const document = normalizeDocument(hostedFixtureDocument).document;
     const layout = layoutGraph(document, defaultTheme);
-    const markup = renderMarkup(graphScene(document, {}).root);
+    const root = graphScene(document, {}).root;
 
-    let checked = 0;
-    for (const [key, box] of layout.nodes) {
-      const at = markup.indexOf(`data-ig-key="${key}"`);
-      assert.notEqual(at, -1, `${key} was not drawn`);
-      const card = markup.slice(markup.indexOf('<div class="ig-card"', at));
-      const described = cardBlocks(
-        document,
-        key,
-        layout.slotMembers.get(key) ?? [key],
-        box.now === true,
-      );
-      // One top-level child per described block, counted by scanning the card's
-      // own children rather than by trusting a class name.
-      let depth = 0;
-      let children = 0;
-      for (let index = card.indexOf('>') + 1; index < card.length; index += 1) {
-        if (card.startsWith('</div>', index) && depth === 0) break;
-        if (card.startsWith('</', index)) depth -= 1;
-        else if (card.startsWith('<', index) && !card.startsWith('</', index)) {
-          if (depth === 0) children += 1;
-          if (!card.startsWith('<span class="ig-glyph"', index)) depth += 1;
-        }
+    const cards = new Map<string, ElementSpec>();
+    const walk = (spec: ElementSpec, key: string): void => {
+      const own = spec.attrs?.['data-ig-key'];
+      const under = typeof own === 'string' ? own : key;
+      if (spec.attrs?.['class'] === 'ig-card') cards.set(under, spec);
+      for (const child of spec.children ?? []) {
+        if (child !== null && child !== undefined && typeof child !== 'string') walk(child, under);
       }
-      assert.ok(children > 0, `${key} drew an empty card`);
-      checked += 1;
-      assert.equal(
-        described.length > 0,
-        true,
-        `${key} draws blocks that no description accounts for`,
+    };
+    walk(root, '');
+
+    assert.deepEqual([...cards.keys()].sort(), [...layout.nodes.keys()].sort());
+    for (const [key, card] of cards) {
+      const classes = (card.children ?? []).map((child) =>
+        child === null || child === undefined || typeof child === 'string' ? child : child.attrs?.['class'],
       );
+      const members = layout.slotMembers.get(key)?.length ?? 1;
+      assert.deepEqual(classes, members > 1 ? ['ig-card-line', 'ig-unit'] : ['ig-title', 'ig-card-line'], key);
     }
-    assert.ok(checked > 0, 'no cards were checked, so this proves nothing');
   });
 
-  it('gives every card room for the title it draws, so nothing overlaps the next rank', () => {
-    // The invariant, checked against the GEOMETRY rather than against the
-    // markup: a card that reserves too little height is overlapped by the row
-    // beneath it, and the row beneath it is the next rank.
-    const document = normalizeDocument(fixtureDocument).document;
-    const layout = layoutGraph(document, defaultTheme);
-    const line = defaultTheme.metrics['--ig-card-line'];
-    const inset = defaultTheme.metrics['--ig-space'];
+  it('draws a card with seventeen relationships like a card with none (#303)', () => {
+    // RULES, Graphs, Dense neighbourhoods: "A node never lists its
+    // relationships: its title, number and priority only."
+    const blockers = Array.from({ length: 17 }, (_, index) => `b${String(index)}`);
+    const hub: ViewerDocument = {
+      issues: ['hub', ...blockers].map((key) => ({
+        key,
+        title: `Issue ${key}`,
+        open: true,
+        priority: 2 as const,
+        provenance: { kind: 'declared-tier' as const, priority: 2 as const },
+      })),
+      edges: blockers.map((to) => ({ field: 'blocked-by' as const, from: 'hub', to })),
+      order: { slots: [{ rank: 1, lead: 'hub', members: ['hub'], ready: true, holds: [] }], excluded: [] },
+      cycles: [],
+    };
+    const cardOf = (input: ViewerDocument): string => {
+      const markup = render(input);
+      const start = markup.indexOf('<div class="ig-card"', markup.indexOf('data-ig-key="hub"'));
+      return markup.slice(start, markup.indexOf('</li>', start));
+    };
+    assert.match(cardOf(hub), /P2/);
+    assert.equal(cardOf(hub), cardOf({ ...hub, edges: [] }));
+  });
 
-    for (const [key, box] of layout.nodes) {
-      const title = document.byKey.get(key)?.title ?? key;
-      const lines = Math.max(1, Math.ceil(measureLabel(defaultTheme, title) / (box.width - inset * 2)));
-      assert.ok(
-        box.height >= inset * 2 + lines * line,
-        `${key} has ${String(box.height)}px for ${String(lines)} lines of title`,
-      );
-    }
-
-    // And no two boxes in one column overlap.
-    for (const column of ['left', 'spine', 'right'] as const) {
+  it('stacks the cards of a column with no overlap, so none covers the next rank', () => {
+    const layout = layoutGraph(normalizeDocument(fixtureDocument).document, defaultTheme);
+    for (const column of ['spine', 'outside'] as const) {
       const stacked = [...layout.nodes.values()]
         .filter((box) => box.column === column)
         .sort((a, b) => a.y - b.y);
+      assert.ok(stacked.length > 1, `${column} holds too few cards to prove anything`);
       for (let at = 1; at < stacked.length; at += 1) {
         const above = stacked[at - 1] as (typeof stacked)[number];
         const below = stacked[at] as (typeof stacked)[number];
         assert.ok(above.y + above.height <= below.y, `${above.key} overlaps ${below.key}`);
       }
-    }
-  });
-  it('charges a wide glyph more than the average, measured outside the model', () => {
-    // THE MODEL, NOT THE TRUNCATOR. Nothing truncates now — a card wraps — but
-    // the per-character-class width model is still what gives a card its
-    // height, and under-charging wide glyphs reserves too few lines and puts
-    // the next rank on top of this one. Bounded by a number stated HERE: a
-    // capital renders at about 0.72 of the font size, 9px at
-    // `--ig-font-size-small` (12 since #293), against an average of 6.6.
-    const WIDEST_GLYPH_PX = 9;
-    const capitals = 'W'.repeat(40);
-    assert.ok(
-      measureLabel(defaultTheme, capitals) >= capitals.length * WIDEST_GLYPH_PX,
-      `40 capitals measured ${String(measureLabel(defaultTheme, capitals))}px, under ${String(40 * WIDEST_GLYPH_PX)}px`,
-    );
-  });
-  it('charges a FULL-WIDTH glyph the full font size — emoji and CJK', () => {
-    // The classes are otherwise ASCII-only, so a glyph matching neither was
-    // charged the plain average while it draws near the full font size.
-    // Measured before the fix: 31 emoji "fitted" 187.2px of room and drew about
-    // 341px. A card sized from that under-measure is a card the next rank sits
-    // on top of. 12, the small size since #293.
-    const FULL_WIDTH_PX = 12;
-    for (const [label, title] of [
-      ['emoji', '\u{1F600}'.repeat(40)],
-      ['CJK', '\u8AB2\u984C'.repeat(30)],
-      ['fullwidth latin', '\uFF21\uFF22'.repeat(30)],
-    ] as const) {
-      const glyphs = [...title].length;
-      assert.ok(
-        measureLabel(defaultTheme, title) >= glyphs * FULL_WIDTH_PX,
-        `${label}: ${String(glyphs)} glyphs measured ${String(measureLabel(defaultTheme, title))}px`,
-      );
     }
   });
 
@@ -611,7 +562,7 @@ describe('the graph projection', () => {
   it('draws every key the column could not, so nothing is published unreachable', () => {
     // THE CLASS THIS PROJECTION HAS RE-FOUND THREE TIMES: a key published as a
     // navigation target with no focusable element behind it. Compact mode drops
-    // the gutters, so what would have sat in them joins the footer group — and
+    // the outside column, so what would have sat in it joins the footer group — and
     // a group built from SLOTS alone drew none of the exclusions, which are not
     // slots, while the focus index still named them.
     const built = scene(fixtureDocument, { compact: true });
@@ -638,8 +589,8 @@ describe('the graph projection', () => {
   });
 
   it('keeps a footer-only column drawing its issues, rather than calling itself empty', () => {
-    // AN EMPTY NODE MAP IS NOT AN EMPTY PANEL. In the column the gutters are
-    // not drawn, so a document whose issues are all off the order — relationships
+    // AN EMPTY NODE MAP IS NOT AN EMPTY PANEL. In the column preview the outside
+    // cards are not drawn, so a document whose issues are all off the order — relationships
     // and no ranked or running station — lays out nothing and puts every one of
     // them in the footer. Read as a refusal, that said "no issue in this
     // document declares a relationship" about a document full of them AND
@@ -673,16 +624,14 @@ describe('the graph projection', () => {
     assert.match(nothing, /No relationships yet, so there is nothing to draw/);
   });
 
-  it('announces each column as what its own heading says, not all as the work order', () => {
-    // One list called "work order" told a screen reader that the left gutter's
-    // explanations and the right gutter's never-worked issues are ordered work
-    // — the opposite of what those columns exist to say, and of what their own
-    // visible headings say beside them.
+  it('announces the outside column as outside the order, not as ordered work', () => {
+    // One list called "work order" told a screen reader that the blockers and
+    // the never-worked issues beside the order are ordered work.
     const markup = render();
     for (const [label, key] of [
       ['work order', '102'],
-      ['explains the order', '105'],
-      ['not worked', '107'],
+      ['outside the order', '105'],
+      ['outside the order', '107'],
     ] as const) {
       const at = markup.indexOf(`aria-label="${label}"`);
       assert.notEqual(at, -1, `no list is labelled "${label}"`);
@@ -705,7 +654,7 @@ describe('the graph projection', () => {
 
     assert.match(markup, /class="ig-refusal"/);
     assert.match(markup, /<ol class="ig-now"/, 'the refusal dropped the running job');
-    assert.match(markup, /Review · 9m/);
+    assert.match(markup, /Being worked · Review, 9m/);
   });
 
   it('walks the spine in the order the layout drew it, NOW first', () => {
@@ -744,16 +693,15 @@ describe('the graph projection', () => {
   });
 
   it('offers lateral neighbours from the SPINE outward', () => {
-    // §16f gives the lateral keys one job: leave the sequence for the gutter
-    // card that explains this rank, and come back. `103` is the fixture's rank
-    // 2; `105` is the runner-held slot that serializes with it, and `107` the
-    // closed origin it was split from.
+    // §16f gives the lateral keys one job: leave the sequence for the card that
+    // explains this rank, and come back. `103` is the fixture's rank 2 and `105`
+    // the runner-held slot that serializes with it. The outside column stands
+    // right of the order, so nothing is left of a station.
     const lateral = scene().lateral;
-    assert.equal(lateral.get('103')?.left, '105');
-    assert.equal(lateral.get('103')?.right, '107');
+    assert.deepEqual(lateral.get('103'), { right: '105' });
   });
   it('reaches a neighbour that only a non-lead member touches', () => {
-    // A together unit is one station with one focus key, so a gutter node
+    // A together unit is one station with one focus key, so an outside card
     // hanging off its SECOND member would be unreachable by keyboard if the
     // lateral map read the lead's edges alone.
     const lateral = scene({
@@ -773,19 +721,16 @@ describe('the graph projection', () => {
       cycles: [],
     }).lateral;
 
-    assert.equal(lateral.get('1')?.left, '3');
+    assert.equal(lateral.get('1')?.right, '3');
   });
 
-  it('traverses to a gutter node AND back', () => {
-    // A one-way mapping is not a traversal: focus went out to the gutter and the
-    // opposite arrow answered `none`, so the documented path "from the spine and
-    // back" only went one way.
+  it('traverses to an outside card AND back', () => {
+    // A one-way mapping is not a traversal: focus went out and the opposite
+    // arrow answered `none`, so the documented path only went one way.
     const lateral = scene().lateral;
 
-    assert.equal(lateral.get('103')?.left, '105');
-    assert.equal(lateral.get('105')?.right, '103', 'the gutter cannot get back');
-    assert.equal(lateral.get('103')?.right, '107');
-    assert.equal(lateral.get('107')?.left, '103', 'the gutter cannot get back');
+    assert.equal(lateral.get('103')?.right, '105');
+    assert.equal(lateral.get('105')?.left, '103', 'the outside card cannot get back');
   });
   it('publishes nothing beyond the rail when it refuses to draw', () => {
     // A refusal replaces the WHOLE canvas, so every canvas-owned key stops
@@ -943,10 +888,8 @@ describe('the graph projection', () => {
     }
   });
   it('labels every node once, in its card, and never in the canvas', () => {
-    // TEXT IN SVG NEITHER WRAPS NOR CLIPS, which is what forced every title
-    // through a width fit and out the other side truncated. The canvas draws no
-    // text at all now — it is the spine and the arcs — and every name is on a
-    // card that wraps.
+    // TEXT IN SVG NEITHER WRAPS NOR CLIPS. The canvas draws no text at all — it
+    // is the spine and the lines — and every name is on a card.
     const markup = render();
 
     assert.equal(canvasOf(markup).includes('ig-node-label'), false, 'the canvas still draws text');
@@ -1342,7 +1285,7 @@ describe('the graph projection and a detached footer', () => {
     // always linear. So the option is honoured by the linear projection only,
     // and a host passing it here loses nothing from the canvas. COMPACT,
     // because that is the graph that draws the group: the full picture puts
-    // the same entries in its gutters.
+    // the same entries in its outside column.
     const asked = scene(fixtureDocument, { compact: true, detachFooter: true });
     const plain = scene(fixtureDocument, { compact: true });
 
@@ -1388,14 +1331,15 @@ describe('the graph projection recedes what a selection does not touch', () => {
       host: { running: [{ key: 'n', phase: 'Review', elapsed: '3m' }] },
     };
     const markup = render(interleaved, { selected: 's3' });
-    const space = defaultTheme.metrics['--ig-space'];
+    // A station stands at the middle of its card.
+    const drop = (defaultTheme.metrics['--ig-row-height-dense'] - defaultTheme.metrics['--ig-station-box']) / 2;
     const cardAt = new Map<number, { key: string; recedes: boolean }>();
     for (const tag of tagsWith(markup, 'data-ig-key').filter((candidate) => candidate.startsWith('<li class="ig-rail-row"'))) {
       const y = Number(/--ig-row-y:([-\d.]+)px/.exec(tag)?.[1]);
       cardAt.set(y, { key: /data-ig-key="([^"]*)"/.exec(tag)?.[1] ?? '', recedes: stamped(tag) });
     }
     const stations = [...markup.matchAll(/<span class="ig-spine-station"[^>]*>/g)].map(([tag]) => {
-      const card = cardAt.get(Number(/--ig-station-y:([-\d.]+)px/.exec(tag)?.[1]) - space);
+      const card = cardAt.get(Number(/--ig-station-y:([-\d.]+)px/.exec(tag)?.[1]) - drop);
       assert.ok(card !== undefined, `no card sits beside the station ${tag}`);
       assert.equal(stamped(tag), card.recedes, `the station of ${card.key} disagrees with its card`);
       return [card.key, card.recedes] as const;
@@ -1534,15 +1478,20 @@ describe('the graph projection recedes what a selection does not touch', () => {
 
     // The issue: "The selection value is compared, never written into markup, a selector or the stylesheet."
     // Removing every stamp must give back the bare render with only the other
-    // lines left out (#303: only the selection's own relationships draw), so
-    // the receding render carries no copy of the selection anywhere else.
+    // lines left out (#303: only the selection's own relationships draw) and
+    // their kinds out of the key (#373), so the receding render carries no copy
+    // of the selection anywhere else.
+    const withoutKey = (markup: string): string => markup.replace(/<fieldset class="ig-legend".*?<\/fieldset>/, '');
     const canvas = canvasOf(bare);
     const ownLinesOnly = canvas.replace(/<[a-z]+ [^>]*data-ig-group="([^"]*)"[^>]*\/>/g, (tag, identity: string) =>
       identity === selectedEdge ? tag : '',
     );
     assert.notEqual(ownLinesOnly, canvas, 'no other line was drawn in the bare render, so this proves nothing');
     assert.ok(ownLinesOnly.includes(`data-ig-group="${selectedEdge}"`), 'the selected line itself was left out');
-    assert.equal(receding.replaceAll(' data-recede="true"', ''), bare.replace(canvas, ownLinesOnly));
+    assert.equal(
+      withoutKey(receding).replaceAll(' data-recede="true"', ''),
+      withoutKey(bare).replace(canvas, ownLinesOnly),
+    );
   });
 
   it('recomputes the recede on every render, so a selection leaves no stamp on the next render of the same document', () => {
@@ -1812,7 +1761,7 @@ describe('the legend as a switch for each kind (#303, RULES, Graphs, Dense neigh
       legend,
       /<button type="button" class="ig-legend-switch" data-drawn="false" aria-pressed="false" data-ig-command="legend-kind" data-ig-value="serialize-with">/,
     );
-    assert.match(legend, /<span class="ig-legend-drawn">2 drawn out of 4<\/span><\/div>/);
+    assert.match(legend, /<span class="ig-legend-drawn">2 drawn out of 4<\/span><span class="ig-legend-keys" role="group" aria-label="Readiness">/);
   });
 
   it('shows a kind that always draws plain beside the switches, in full ink with its count, as no control (Design q351)', () => {
@@ -1822,7 +1771,7 @@ describe('the legend as a switch for each kind (#303, RULES, Graphs, Dense neigh
     assert.equal(legend.includes('data-ig-value="together-with"'), false);
   });
 
-  it('stays plain past 8 when nothing switches: each kind with its count, no switch, no figure, no readiness key (Design q351)', () => {
+  it('stays plain past 8 when nothing switches: each kind with its count, then the readiness key, no switch and no figure (Design q351, note 96)', () => {
     const plain: LegendSwitch = {
       kind: 'plain',
       kinds: [
@@ -1834,10 +1783,11 @@ describe('the legend as a switch for each kind (#303, RULES, Graphs, Dense neigh
     const start = markup.indexOf('<fieldset class="ig-legend" aria-label="Relationships">');
     assert.notEqual(start, -1, 'no plain legend');
     const legend = markup.slice(start, markup.indexOf('</fieldset>', start));
-    assert.equal(legend.match(/class="ig-legend-item"/g)?.length, 2);
+    assert.equal(legend.match(/class="ig-legend-count"/g)?.length, 2);
     assert.match(legend, /goes together with<\/span> <span class="ig-legend-count">3<\/span><\/span>/);
     assert.match(legend, /is a duplicate of<\/span> <span class="ig-legend-count">7<\/span><\/span>/);
-    for (const absent of ['data-switch', 'role="group"', 'ig-legend-drawn', 'ig-legend-keys', '<button']) {
+    assert.match(legend, /<span class="ig-legend-keys"/);
+    for (const absent of ['data-switch', 'ig-legend-drawn', '<button']) {
       assert.equal(legend.includes(absent), false, absent);
     }
     // Every kind draws: a plain legend switches nothing off.
@@ -1858,6 +1808,7 @@ describe('the legend as a switch for each kind (#303, RULES, Graphs, Dense neigh
   it('keeps the static key, readiness and all, without a switch', () => {
     const markup = render(fixtureDocument, { selected: '105' });
     assert.match(markup, /<fieldset class="ig-legend" aria-label="Relationships">/);
+    assert.match(markup, /<span class="ig-legend-keys" role="group" aria-label="Readiness">/);
     assert.equal(markup.includes('ig-legend-switch'), false);
   });
 
@@ -1965,8 +1916,8 @@ describe('an off-order card shows its reason in its priority’s place (q336, RU
 describe('lines into and out of the selection share a trunk per kind and direction (#303, RULES, Graphs, Dense neighbourhoods)', () => {
   // h is rank 4 on the spine. b1-b3 block it from above and c1-c2 are blocked
   // by it below, all on the spine; s1 and s2 serialize with it; g1 and g2 are
-  // open blockers off the order, so the left gutter; d1 and d2 are duplicates of
-  // it the order excludes, so the right gutter.
+  // open blockers off the order and d1 and d2 duplicates of it the order
+  // excludes, so those four stand in the outside column.
   const slot = (rank: number, key: string) => ({ rank, lead: key, members: [key], ready: true, holds: [] });
   const hub: ViewerDocument = {
     issues: ['b1', 'b2', 'b3', 'h', 'c1', 'c2', 's1', 's2', 'g1', 'g2', 'd1', 'd2'].map((key) => ({
@@ -2002,8 +1953,7 @@ describe('lines into and out of the selection share a trunk per kind and directi
   const { document } = normalizeDocument(hub);
   const layout = layoutGraph(document, defaultTheme);
   const wide = defaultTheme.metrics['--ig-space-wide'];
-  const spineRight = layout.columnX.spine + defaultTheme.metrics['--ig-spine-width'];
-  const leftRight = layout.columnX.left + defaultTheme.metrics['--ig-gutter-width'];
+  const { from: near, width: room } = layout.channel;
 
   interface Line {
     readonly identity: string;
@@ -2057,26 +2007,35 @@ describe('lines into and out of the selection share a trunk per kind and directi
   it('draws one trunk per kind and direction, each relationship joining it', () => {
     const trunks = (pairs: readonly (readonly [Parameters<typeof edgeIdentity>[0], string, string])[]): Set<number> =>
       new Set(pairs.map(([field, from, to]) => trunkX(line(selected, field, from, to))));
-    const into = trunks([['blocked-by', 'h', 'b1'], ['blocked-by', 'h', 'b2'], ['blocked-by', 'h', 'b3']]);
+    // Whichever side of the channel a blocker stands on, it joins the one trunk.
+    const into = trunks([
+      ['blocked-by', 'h', 'b1'],
+      ['blocked-by', 'h', 'b2'],
+      ['blocked-by', 'h', 'b3'],
+      ['blocked-by', 'h', 'g1'],
+      ['blocked-by', 'h', 'g2'],
+    ]);
     const outOf = trunks([['blocked-by', 'c1', 'h'], ['blocked-by', 'c2', 'h']]);
     const serial = trunks([['serialize-with', 'h', 's1'], ['serialize-with', 's2', 'h']]);
     const duplicates = trunks([['duplicate-of', 'd1', 'h'], ['duplicate-of', 'd2', 'h']]);
-    const leftInto = trunks([['blocked-by', 'h', 'g1'], ['blocked-by', 'h', 'g2']]);
-    for (const group of [into, outOf, serial, duplicates, leftInto]) assert.equal(group.size, 1, 'a group drew more than one trunk');
-    const all = [...into, ...outOf, ...serial, ...duplicates, ...leftInto];
-    assert.equal(new Set(all).size, 5, 'two groups shared a trunk');
+    for (const group of [into, outOf, serial, duplicates]) assert.equal(group.size, 1, 'a group drew more than one trunk');
+    const all = [...into, ...outOf, ...serial, ...duplicates];
+    assert.equal(new Set(all).size, 4, 'two groups shared a trunk');
     // The line between two neighbours waits.
     assert.equal(selected.some((candidate) => candidate.identity === edgeIdentity('blocked-by', 'c1', 'b1')), false);
   });
 
-  it('sets the first trunk 20 right of the column and each further one 20 further, in the legend order, in before out', () => {
+  it('sets the trunks 20 apart while they fit the channel, else evenly across it, in the legend order, in before out', () => {
     assert.equal(wide, 20, 'the board spells 20 as --ig-space-wide');
-    assert.equal(trunkX(line(selected, 'blocked-by', 'h', 'b1')), spineRight + wide);
-    assert.equal(trunkX(line(selected, 'blocked-by', 'c1', 'h')), spineRight + wide * 2);
-    assert.equal(trunkX(line(selected, 'serialize-with', 'h', 's1')), spineRight + wide * 3);
-    assert.equal(trunkX(line(selected, 'duplicate-of', 'd1', 'h')), spineRight + wide * 4);
-    // The left gutter's blockers come in through the channel right of THEIR column.
-    assert.equal(trunkX(line(selected, 'blocked-by', 'h', 'g1')), leftRight + wide);
+    // Four trunks do not fit 48 at 20 apart, so they share it evenly.
+    const step = room / 5;
+    const at = (count: number): number => Math.round((near + step * count) * 100) / 100;
+    assert.equal(trunkX(line(selected, 'blocked-by', 'h', 'b1')), at(1));
+    assert.equal(trunkX(line(selected, 'blocked-by', 'c1', 'h')), at(2));
+    assert.equal(trunkX(line(selected, 'serialize-with', 'h', 's1')), at(3));
+    assert.equal(trunkX(line(selected, 'duplicate-of', 'd1', 'h')), at(4));
+    // b1 blocks h and c1: one kind, one trunk, at the full step.
+    assert.equal(trunkX(line(linesOf({ selected: 'b1' }), 'blocked-by', 'h', 'b1')), near + wide);
   });
 
   it('caps a group into the selection with one terminal, and each line out of it with its own', () => {
@@ -2086,16 +2045,15 @@ describe('lines into and out of the selection share a trunk per kind and directi
     const groupOf = (tag: string): string => /data-ig-group="([^"]*)"/.exec(tag)?.[1] ?? '';
     const capping = (identities: readonly string[]): number =>
       terminals.filter((tag) => identities.includes(groupOf(tag))).length;
-    // In: one chevron for b1-b3, one for g1-g2 on the other bound, one circle for d1-d2.
-    assert.equal(capping(['b1', 'b2', 'b3'].map((key) => edgeIdentity('blocked-by', 'h', key))), 1);
-    assert.equal(capping(['g1', 'g2'].map((key) => edgeIdentity('blocked-by', 'h', key))), 1);
+    // In: one chevron for the five blockers, one circle for d1-d2.
+    assert.equal(capping(['b1', 'b2', 'b3', 'g1', 'g2'].map((key) => edgeIdentity('blocked-by', 'h', key))), 1);
     assert.equal(capping(['d1', 'd2'].map((key) => edgeIdentity('duplicate-of', key, 'h'))), 1);
     // Out: the arrow points at what is held up, so each blocked card has its own.
     assert.equal(capping([edgeIdentity('blocked-by', 'c1', 'h')]), 1);
     assert.equal(capping([edgeIdentity('blocked-by', 'c2', 'h')]), 1);
     // Serialize-with is symmetric and carries none.
     assert.equal(terminals.filter((tag) => tag.includes('data-edge="serialize-with"')).length, 0);
-    assert.equal(terminals.length, 5);
+    assert.equal(terminals.length, 4);
   });
 
   it('runs a stub from each neighbour to its trunk and one from the trunk to the selection, on their bounds', () => {
@@ -2186,7 +2144,7 @@ describe('lines into and out of the selection share a trunk per kind and directi
     };
     const switched = linesOf({ selected: 'h', legendSwitch });
     assert.equal(switched.some((route) => route.field === 'serialize-with'), false);
-    assert.equal(trunkX(line(switched, 'duplicate-of', 'd1', 'h')), spineRight + wide * 3);
+    assert.equal(trunkX(line(switched, 'duplicate-of', 'd1', 'h')), near + (room / 4) * 3);
   });
 });
 

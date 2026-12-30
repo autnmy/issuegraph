@@ -739,7 +739,7 @@ describe('only the selection\'s own lines draw, so only their write states show'
     // A selection decides WHICH lines draw and WHERE they run, never HOW a drawn
     // one looks, so the state keeps its dash, hue and fade. Where is the
     // geometry, and only the geometry: with one issue selected its lines join a
-    // shared trunk in the gutter (viewer, RULES, Graphs, Dense neighbourhoods),
+    // shared trunk in the channel (viewer, RULES, Graphs, Dense neighbourhoods),
     // so the path and its clones take the trunk's `d` and nothing else moves.
     const placeless = (spec: ElementSpec): ElementSpec => ({
       ...spec,

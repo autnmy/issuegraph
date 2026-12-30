@@ -252,22 +252,16 @@ ${scope} .ig-footer-row .ig-id {
   white-space: nowrap;
 }
 
-/* THE NOW STRIP AT RAIL DENSITY. '17j' draws it as the first row of the rail
-   at all three backlog sizes, in the same rhythm as the rows beneath it -
-   RULINGS.md section 4: "a single now strip as the first row of the rail,
-   above rank 1, on a raised surface, carrying no rank number".
-
-   THE RANK SLOT IS ALREADY RIGHT AND IS NOT TOUCHED HERE: the strip carries a
-   'now' mark where a rank would be, never a number, which is the half of
-   section 4 the build already had. What was wrong was only its height. */
+/* THE ROW BEING WORKED KEEPS THE RHYTHM OF THE ROWS UNDER IT (issue 366): the
+   same tracks, height and one-line title, with its dot where a rank would be. */
 ${scope} .ig-now-row {
+  grid-template-columns: var(--ig-rank-column-dense) 1fr auto;
   min-height: var(--ig-row-height-dense);
   padding-block: var(--ig-row-padding-block-dense);
 }
 
 ${scope} .ig-now-row .ig-row-head {
   gap: 0;
-  min-width: 0;
 }
 
 ${scope} .ig-now-row .ig-title {
@@ -385,47 +379,11 @@ export const viewerStylesheet = `
   padding: 0;
 }
 
-/* THE LEGEND DOCKS AGAINST THE CONTAINER'S SCROLLPORT, NOT THIS ROOT'S.
-   See SceneOptions.dockLegend for why only a container can ask for this.
-
-   THE overflow LINE IS THE WHOLE MECHANISM AND LOOKS LIKE A TIDY-UP. A sticky
-   element positions against its nearest SCROLLPORT, and an ancestor with
-   overflow: hidden is one — so with the root left as it is above, the legend
-   sticks to a box that never scrolls, which is the box it already sat at the
-   bottom of. Nothing moves, nothing errors, and the declaration below reads as
-   though it works. Lifting the clip hands the legend the container's scroller
-   instead, which is the only one that scrolls.
-
-   WHICH IS ALSO WHY THIS IS SAFE ONLY WITH THE FRAME DECLINED. The clip exists
-   so a drawn radius cuts its own corners; a root that has stopped clipping must
-   not be drawing one. The rule above and this one are written to be passed
-   together, and the workspace passes both.
-
-   NO z-index, DELIBERATELY. The legend is the root's last child, so it already
-   paints over the order it overlaps; a layer number here would be a claim about
-   a stacking order this package does not own. */
-.ig-viewer[data-legend='docked'] {
-  overflow: visible;
-}
-
-/* bottom: 0 IS A DEFAULT THE CONTAINER OVERRIDES, not a fixed position. A
-   container with something of its own already pinned to that edge — the
-   grooming workspace's rail footer — sets this element's bottom to clear it,
-   from a height it measures rather than from a number either package wrote
-   down and both would have to keep true. */
-/* A DOCKED LEGEND TAKES THE ROOT'S OWN GROUND (issue 293). The bar draws no
-   ground of its own, as the export draws it, which is right where it sits
-   below the drawing; docked, it is sticky over rows that scroll beneath it,
-   and with no ground those rows would show through its words. */
-.ig-viewer[data-legend='docked'] > .ig-legend {
-  background: var(--ig-bg);
-  position: sticky;
-  bottom: 0;
-}
-
 .ig-viewer *,
 .ig-viewer *::before,
-.ig-viewer *::after {
+.ig-viewer *::after,
+.ig-legend,
+.ig-legend * {
   box-sizing: border-box;
 }
 
@@ -807,77 +765,34 @@ export const viewerStylesheet = `
   padding: 0;
 }
 
-/* A BAND, NOT A CARD. The frame runs it full-bleed across the panel with a
-   wash and an accent rail down its leading edge — the same treatment the shell
-   gives anything in flight — so it reads as a state of the panel rather than
-   as the first row of the order. */
+/* AN ORDER ROW WITH NO RANK (issue 366): the order row's own tracks, padding
+   and hairline, declared with it below, and no ground, badge or word of its
+   own. The dot says it is being worked, and so does its second line. */
 .ig-now-row {
-  background: color-mix(in srgb, var(--ig-accent) var(--ig-tint-wash), transparent);
-  border-bottom: var(--ig-hairline-width) solid var(--ig-hairline);
-  box-shadow: inset var(--ig-band-rail) 0 0 var(--ig-accent);
-  column-gap: var(--ig-space);
-  display: grid;
-  grid-template-columns: auto 1fr auto;
   align-items: center;
-  padding: var(--ig-space) var(--ig-space-wide);
 }
 
-/* THE KEY GIVES WAY, THE CLOCK DOES NOT (issue 219): the line is a row of two,
-   the key shrinking to an ellipsis and the phase and elapsed time kept whole,
-   their leading separator space preserved. */
+/* THE NUMBER IS NEVER CUT (issue 366): on a line too narrow the words after it
+   end in an ellipsis, and the whole line shows on hover. */
 .ig-now-meta {
   display: flex;
   min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
 }
 
 .ig-now-meta > .ig-id {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
 }
 
 .ig-now-clock {
   color: var(--ig-text-muted);
-  flex: none;
   font-size: var(--ig-font-size);
   font-variant-numeric: tabular-nums;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: pre;
-}
-
-.ig-now-mark {
-  background: var(--ig-accent);
-  border-radius: var(--ig-radius-small);
-  color: var(--ig-bg);
-  font-family: var(--ig-font-mono);
-  font-size: var(--ig-font-size-pill);
-  font-weight: var(--ig-weight-strong);
-  letter-spacing: var(--ig-tracking-pill);
-  padding: var(--ig-space-micro) var(--ig-space-tight);
-  text-transform: uppercase;
-}
-
-.ig-now-phase {
-  align-items: center;
-  color: var(--ig-accent);
-  display: inline-flex;
-  font-family: var(--ig-font-mono);
-  font-size: var(--ig-font-size-small);
-  gap: var(--ig-space-tight);
-  white-space: nowrap;
-}
-
-/* The pulse is the frame's, and it is the one moving thing in the panel. The
-   legend's "Being worked" key draws the same dot under a class of its own.
-   Both take the progress state (issue 296), not the accent a host maps to the
-   same ink as "Ready now". */
-.ig-now-pulse,
-.ig-legend-working {
-  background: var(--ig-state-progress);
-  block-size: var(--ig-space-tight);
-  border-radius: 50%;
-  display: inline-block;
-  inline-size: var(--ig-space-tight);
 }
 
 /* ── the order ─────────────────────────────────────────────────────────── */
@@ -888,6 +803,7 @@ export const viewerStylesheet = `
    the rank track and set its width. That was a real defect: a single
    relationship badge left unplaced widened the rank column for the whole list
    and squeezed every title to pay for it. */
+.ig-now-row,
 .ig-slot {
   border-bottom: var(--ig-hairline-width) solid var(--ig-hairline);
   column-gap: var(--ig-space);
@@ -985,13 +901,14 @@ ${railDensity(".ig-viewer[data-density='dense']")}
    surfaces. --ig-surface-2 is what a receded row takes, so a selected row never
    reads as receded. background-color, not the shorthand, so no background-image
    a host gives a row is cleared when it is selected. */
-.ig-slot[aria-current='true'] {
+.ig-slot[aria-current='true'],
+.ig-now-row[aria-current='true'] {
   background-color: var(--ig-surface);
   box-shadow: inset var(--ig-band-rail) 0 0 var(--ig-accent);
 }
 
 /* A CANVAS-OWNED NODE IS SELECTABLE TOO, and only the rail rows had a selected
-   look — so clicking a gutter, excluded or tracker-held node set aria-current on
+   look — so clicking an outside, excluded or tracker-held node set aria-current on
    the group and changed nothing a reader could see. A pointer does not normally
    raise :focus-visible either, so those selections had no visible state at all
    on the channel most likely to make them. A SELECTED NODE IS INVERTED — the
@@ -1105,6 +1022,13 @@ ${railDensity(".ig-viewer[data-density='dense']")}
   background: var(--ig-station-held);
   border-color: var(--ig-station-held);
   border-style: solid;
+}
+
+/* Work in flight takes the progress state (issue 296), not the ink a host may
+   share with "Ready now". */
+.ig-station[data-fill='working'] {
+  background: var(--ig-state-progress);
+  border-color: var(--ig-state-progress);
 }
 
 /* ── titles, identity, provenance ──────────────────────────────────────── */
@@ -1261,10 +1185,7 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 
    A TAG, AS THE EXPORT DRAWS ONE: the small role in the sans at medium
    weight. "P3" and a hold label are words a reader reads, not keys they copy,
-   so neither is mono. The graph's chip packer measures every chip with
-   --ig-label-char-width, the label face's average at this same small size,
-   and pads each by this rule's inline padding, so the card it reserves still
-   fits the chip. */
+   so neither is mono. */
 .ig-badge {
   align-items: center;
   background: var(--ig-surface-2);
@@ -1350,8 +1271,7 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 /* THE UNIT'S LABEL IS A SENTENCE-CASE LABEL, NOT AN EYEBROW. The export
    draws "One unit · 2 issues" in the small role at medium weight in text
    colour, with no fill and no capitals, and content.md rules out the small
-   uppercase mono label. The unit draws no note since issue 293; the note
-   class is the NOW banner's, the same size in muted ink. */
+   uppercase mono label. The unit draws no note since issue 293. */
 .ig-unit-pill {
   color: var(--ig-text);
   font-family: var(--ig-font-ui);
@@ -1366,12 +1286,6 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 .ig-unit-num {
   color: var(--ig-text-muted);
   font-weight: var(--ig-weight-regular);
-}
-
-.ig-unit-note {
-  color: var(--ig-text-muted);
-  font-family: var(--ig-font-ui);
-  font-size: var(--ig-font-size-small);
 }
 
 /* THE MEMBERS GET ONE LINE EACH. Joining them with a separator — which is what
@@ -1484,6 +1398,7 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 .ig-stage {
   block-size: var(--ig-stage-h);
   inline-size: var(--ig-stage-w);
+  margin-block-end: var(--ig-space);
   max-inline-size: 100%;
   overflow-x: auto;
   overflow-y: hidden;
@@ -1496,11 +1411,9 @@ ${railDensity(".ig-viewer[data-density='dense']")}
   inline-size: var(--ig-stage-w);
 }
 
-/* The three column headers, which say what each column is FOR. Without them
-   the gutters read as two more piles of issues rather than as the two answers
-   the spine deliberately keeps off itself. */
+/* The order's heading. The column outside the order has none. */
 .ig-column-head {
-  color: var(--ig-text-muted);
+  color: var(--ig-accent);
   font-family: var(--ig-font-mono);
   font-size: var(--ig-font-size-pill);
   letter-spacing: var(--ig-tracking-group);
@@ -1508,10 +1421,6 @@ ${railDensity(".ig-viewer[data-density='dense']")}
   text-transform: uppercase;
   inset-block-start: var(--ig-space-snug);
   inset-inline-start: var(--ig-col-x);
-}
-
-.ig-column-head[data-column='spine'] {
-  color: var(--ig-accent);
 }
 
 /* The node cards and the station column, sitting on the coordinates the layout
@@ -1523,47 +1432,64 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 }
 
 .ig-rail-row {
-  block-size: auto;
+  block-size: var(--ig-row-h);
   inline-size: var(--ig-row-w);
   inset-block-start: var(--ig-row-y);
   inset-inline-start: var(--ig-row-x);
-  min-block-size: var(--ig-row-h);
   pointer-events: auto;
   position: absolute;
 }
 
-/* A CARD, NOT A LABELLED RECTANGLE. Drawing the node's text in SVG is what
-   forced every title through a width fit and out the other side truncated; an
-   HTML card wraps, so the acceptance criterion "nothing truncates" is met by
-   construction rather than by choosing a wider box. */
+/* A CARD IS TWO LINES IN THE BOX THE LAYOUT GAVE IT (issue 373): the title,
+   and the number with one fact. The title is cut with an ellipsis, by the
+   browser, which knows the font; the row's title attribute carries it whole.
+   The line heights are the ones the layout sums a unit's card from. */
 .ig-card {
   background: var(--ig-surface);
+  block-size: 100%;
   border: var(--ig-stroke) solid var(--ig-line);
-  border-radius: var(--ig-radius-large);
+  border-radius: var(--ig-radius);
   display: flex;
   flex-direction: column;
-  gap: var(--ig-space-tight);
-  padding: var(--ig-space) var(--ig-space);
+  justify-content: center;
+  padding: 0 var(--ig-space);
 }
 
 .ig-card .ig-title {
   font-size: var(--ig-font-size-compact);
+  line-height: var(--ig-row-title-line);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ig-card .ig-id {
   font-size: var(--ig-font-size-meta);
+  line-height: var(--ig-row-meta-line);
 }
 
-.ig-card[data-column='left'] {
-  background: var(--ig-surface-2);
-  border-color: color-mix(in srgb, var(--ig-edge-blocked-by) var(--ig-tint-border), transparent);
+/* The number and the one fact beside it, or a unit's label and its fact. The
+   fact gives way first: the number is what a reader copies. */
+.ig-card-line {
+  align-items: center;
+  block-size: var(--ig-row-meta-line);
+  display: flex;
+  flex: none;
+  gap: var(--ig-space-snug);
+  white-space: nowrap;
 }
 
-/* NEVER WORKED READS AS NEVER DRAWN IN. The right gutter's two node states are
-   the design's own: a dashed provenance origin and a dotted duplicate, both on
-   no ground at all, so the eye files them as outside the order before reading
-   a word. */
-.ig-card[data-column='right'] {
+.ig-card-line .ig-reason {
+  font-size: var(--ig-font-size-small);
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* OUTSIDE THE ORDER READS AS NOT DRAWN IN: no ground and a dashed edge, so the
+   eye files the card as outside before reading a word. A duplicate's edge is
+   dotted, as its line is. */
+.ig-card[data-column='outside'] {
   background: transparent;
   border-style: dashed;
   color: var(--ig-text-muted);
@@ -1582,7 +1508,7 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 
 /* The card's own text roles set their colour, so the card's muted colour has
    to be named on them too, or only the unstyled text would dim. */
-.ig-card[data-column='right'] .ig-title,
+.ig-card[data-column='outside'] .ig-title,
 .ig-card[data-held='true'] .ig-title {
   color: var(--ig-text-muted);
 }
@@ -1595,6 +1521,7 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 .ig-card[data-unit='true'] {
   background: color-mix(in srgb, var(--ig-accent) var(--ig-tint-unit), transparent);
   border-color: var(--ig-accent);
+  gap: var(--ig-space-tight);
 }
 
 /* A SELECTED CARD IS INVERTED: filled with --ig-text, every text on it in
@@ -1640,6 +1567,12 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 
 .ig-spine-station[data-fill='filled'] {
   background: var(--ig-station-ready);
+  color: var(--ig-bg);
+}
+
+.ig-spine-station[data-fill='working'] {
+  background: var(--ig-state-progress);
+  border-color: var(--ig-state-progress);
   color: var(--ig-bg);
 }
 
@@ -1782,7 +1715,7 @@ ${railDensity(".ig-viewer[data-density='dense']")}
    a dash, a border style or a stroke width: those carry each kind's line.
 
    THESE RULES COME LAST AND MATCH OR BEAT EVERY VARIANT'S SPECIFICITY, so a
-   held, unit, gutter or now card still recedes the same way. styles.test.ts
+   held, unit, outside or now card still recedes the same way. styles.test.ts
    checks that order. */
 .ig-canvas path[data-recede='true'],
 .ig-canvas circle[data-recede='true'] {
@@ -1807,11 +1740,9 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 .ig-rail-row[data-recede='true'] .ig-title,
 .ig-rail-row[data-recede='true'] .ig-id,
 .ig-rail-row[data-recede='true'] .ig-hold,
-.ig-rail-row[data-recede='true'] .ig-unit-note,
 .ig-slot[data-recede='true'] .ig-title,
 .ig-slot[data-recede='true'] .ig-id,
 .ig-slot[data-recede='true'] .ig-hold,
-.ig-slot[data-recede='true'] .ig-unit-note,
 .ig-footer-row[data-recede='true'] .ig-title,
 .ig-linear .ig-footer-row[data-recede='true'] .ig-id {
   color: var(--ig-text-muted);
@@ -1847,6 +1778,12 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 
 .ig-spine-station[data-fill='filled'][data-recede='true'] {
   background: color-mix(in srgb, var(--ig-station-ready) ${RECEDE_PERCENT}, var(--ig-bg));
+  color: var(--ig-text);
+}
+
+.ig-spine-station[data-fill='working'][data-recede='true'] {
+  background: color-mix(in srgb, var(--ig-state-progress) ${RECEDE_PERCENT}, var(--ig-bg));
+  border-color: color-mix(in srgb, var(--ig-state-progress) ${RECEDE_PERCENT}, var(--ig-bg));
   color: var(--ig-text);
 }
 
@@ -2050,18 +1987,17 @@ ${railDensity(".ig-viewer[data-density='dense']")}
   padding: var(--ig-space-wide);
 }
 
-/* THE SPINE CARD'S OWN WIDTH, so the graph's placeholder sits where its cards
-   will, as one solid block: a block, so the card's corner, the large radius
-   the panel's cards use. */
+/* THE GRAPH CARD'S OWN SIZE AND CORNER, so the placeholder sits where its
+   cards will, as one solid block. */
 .ig-skeleton-block[data-shape='card'] {
-  block-size: calc(var(--ig-station-box) * 4);
-  border-radius: var(--ig-radius-large);
+  block-size: var(--ig-row-height-dense);
+  border-radius: var(--ig-radius);
   inline-size: min(100%, var(--ig-spine-width));
 }
 
 /* ── legend ────────────────────────────────────────────────────────────── */
 
-/* A FOOTER BAR, WHERE §16b PUTS IT, and worded rather than glyph-only. It sits
+/* A FOOTER BAR UNDER THE GRAPH, WHERE §16b PUTS IT, and worded rather than glyph-only. It sits
    under the drawing it explains, carries a drawn sample of each line so the
    dash and terminal channels are legible cold, and ends with the readiness key
    the station fills need. */
@@ -2096,14 +2032,18 @@ ${railDensity(".ig-viewer[data-density='dense']")}
   font-size: var(--ig-font-size-small);
   font-variant-numeric: tabular-nums;
   gap: var(--ig-space-tight);
+  white-space: nowrap;
 }
 
+/* WHOLE LABELS AND ROUND DOTS AT ANY WIDTH: a label that does not fit moves to
+   the next row with its dot. */
 .ig-legend-keys {
   display: inline-flex;
+  flex-wrap: wrap;
   font-family: var(--ig-font-ui);
   font-size: var(--ig-font-size-small);
   font-variant-numeric: tabular-nums;
-  gap: var(--ig-space-loose);
+  gap: var(--ig-space-tight) var(--ig-space-loose);
   margin-inline-start: auto;
 }
 
@@ -2118,6 +2058,14 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 .ig-legend[data-switch='true'] {
   column-gap: calc(var(--ig-space-micro) * 2);
   padding-block: calc(var(--ig-space-micro) * 2);
+  row-gap: 0;
+}
+
+/* The drawn figure ends the switch's row, so the readiness key takes the next. */
+.ig-legend[data-switch='true'] > .ig-legend-keys {
+  flex-basis: 100%;
+  justify-content: flex-end;
+  padding-block: var(--ig-space-tight);
 }
 
 .ig-legend-switch {
@@ -2171,11 +2119,10 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 }
 
 /* ALL FOUR READINESS KEYS ARE ONE SIZE, the export's eight (the redesign
-   lead's ruling q303 on issue 296): the dot a row draws and the NOW row's
-   pulse alike. The pulse is the motion, not a different size. */
-.ig-legend-keys .ig-station,
-.ig-legend-keys .ig-legend-working {
+   lead's ruling q303 on issue 296). */
+.ig-legend-keys .ig-station {
   block-size: var(--ig-space-snug);
+  flex: none;
   inline-size: var(--ig-space-snug);
 }
 `;

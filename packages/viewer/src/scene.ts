@@ -47,6 +47,11 @@ export interface Scene {
    */
   readonly footer: ElementSpec | null;
   /**
+   * The graph's legend when the host asked for it DETACHED from `root`, and
+   * `null` otherwise. See `SceneOptions.detachLegend`.
+   */
+  readonly legend: ElementSpec | null;
+  /**
    * Every key the vertical keys walk, in the order they walk them. For the
    * spine that is RANK ORDER — never the order boxes happen to sit in.
    */
@@ -56,7 +61,7 @@ export interface Scene {
    * reachable only sideways.
    *
    * The two differ because a lateral move is not a position in the order: a
-   * gutter node is somewhere focus can GO without being somewhere `ArrowDown`
+   * card outside the order is somewhere focus can GO without being somewhere `ArrowDown`
    * ever stops. Resolving focus against `focusOrder` alone bounced focus off
    * every such node on the next redraw, and rendered no tab stop for it — so
    * membership questions ask this, and `focusOrder` answers ordering questions.

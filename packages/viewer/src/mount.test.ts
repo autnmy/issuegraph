@@ -54,6 +54,14 @@ describe('mountViewer', () => {
     assert.equal(reserialize(root), renderViewer(fixtureDocument).markup);
   });
 
+  it('draws the key itself, whatever detachLegend says, because it draws nothing beside its root', () => {
+    const { container } = mounted({ projection: 'graph', detachLegend: true });
+    const root = container.children[0];
+
+    assert.ok(root instanceof TestElement);
+    assert.equal(reserialize(root), renderViewer(fixtureDocument, { projection: 'graph' }).markup);
+  });
+
   it('appends exactly one element to the container', () => {
     assert.equal(mounted().container.children.length, 1);
   });
@@ -492,7 +500,7 @@ describe('mountViewer', () => {
   });
 
   it('keeps an edge NO projection draws a mark for, and still clears one the document lost', () => {
-    // THE CASE NO AMOUNT OF BADGING REACHES. Both endpoints are gutter nodes —
+    // THE CASE NO AMOUNT OF BADGING REACHES. Both endpoints are outside the order —
     // on an edge, so not `isolated`, but in no slot and no exclusion — so
     // neither gets a rail row in a refused graph and there is no canvas to draw
     // an arc. `edgeBadges` enumerates a ROW's keys, so a row that does not exist
@@ -511,23 +519,23 @@ describe('mountViewer', () => {
     for (let i = 0; i < 61; i += 1) {
       edges.push({ field: 'blocked-by' as const, from: `n${String(i)}`, to: `n${String(i + 1)}` });
     }
-    // Slots for n0..n59 ONLY, so n60 and n61 are gutter nodes and the edge
+    // Slots for n0..n59 ONLY, so n60 and n61 are outside the order and the edge
     // between them is drawn by no row in any projection.
     for (let i = 0; i < 60; i += 1) {
       slots.push({ lead: `n${String(i)}`, members: [`n${String(i)}`], rank: i + 1, ready: true, holds: [] });
     }
     const crowded = { issues, edges, order: { slots, excluded: [] }, cycles: [] };
-    const gutterEdge = edgeIdentity('blocked-by', 'n60', 'n61');
+    const outsideEdge = edgeIdentity('blocked-by', 'n60', 'n61');
 
     const doc = new TestDocument();
     const container = doc.createContainer();
     const reported: (string | null)[] = [];
     const handle = mountViewer(container, crowded, {
       projection: 'tree',
-      selected: gutterEdge,
+      selected: outsideEdge,
       onSelect: (key: string | null) => reported.push(key),
     });
-    assert.equal(handle.state.selected, gutterEdge, 'the document did not answer for the edge');
+    assert.equal(handle.state.selected, outsideEdge, 'the document did not answer for the edge');
 
     handle.setProjection('graph');
     const refusal = container
@@ -537,11 +545,11 @@ describe('mountViewer', () => {
     // NEITHER ENDPOINT HAS A ROW, or the badge fix would be what carried this
     // and the assertion below would prove nothing about the document leg.
     assert.equal(
-      container.descendants().find((element) => element.getAttribute(GROUP_ATTRIBUTE) === gutterEdge),
+      container.descendants().find((element) => element.getAttribute(GROUP_ATTRIBUTE) === outsideEdge),
       undefined,
       'something drew a mark for this edge, so it is not the undrawn case',
     );
-    assert.equal(handle.state.selected, gutterEdge, 'a projection drawing no mark for the edge dropped it');
+    assert.equal(handle.state.selected, outsideEdge, 'a projection drawing no mark for the edge dropped it');
     assert.deepEqual(reported, [], 'the host was told a surviving selection had ended');
 
     // THE OTHER HALF, and without it the change above is indistinguishable from

@@ -701,7 +701,7 @@ describe('railWindowTarget decides the rail window’s re-cut, and refuses a no-
 
 describe('railRowAt', () => {
   it('subtracts the chrome above the rows before dividing by the pitch', () => {
-    // 50px pitch; 130px of legend, header and NOW list above the rows. An
+    // 50px pitch; 130px of header and NOW list above the rows. An
     // offset still inside the chrome is row 0; the first row's own pitch
     // begins where the chrome ends.
     assert.equal(railRowAt(0, 130, 50), 0);

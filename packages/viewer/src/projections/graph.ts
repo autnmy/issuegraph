@@ -1,6 +1,6 @@
 /**
- * The graph projection: the ordered spine with gutters, and arcs for everything
- * off it.
+ * The graph projection: the ordered spine at the left, one column for what is
+ * outside it, and lines between them.
  *
  * Sequence is vertical position on the spine. Dependency is the arcs. Both
  * readings work at once because they use different visual channels, which is
@@ -35,16 +35,15 @@ import {
 } from '../layout.ts';
 import { type EdgeMark, edgeMarkSpecs, normalAt } from '../marks.ts';
 import {
-  type CardBlock,
   adoptionNote,
   atStations,
-  cardBlocks,
   heldReason,
   conditionKind,
   conditionNotice,
   nowRows,
   caveatText,
   emptyState,
+  everyKindOff,
   hostHeader,
   statesItsOwnCause,
   identity,
@@ -60,6 +59,7 @@ import {
   unitBlock,
   unitPill,
   withRecede,
+  workedText,
 } from '../parts.ts';
 import { type Receding, recedingOf } from '../recede.ts';
 import { type LateralNeighbours, type Scene, resolveFocusKey } from '../scene.ts';
@@ -89,7 +89,7 @@ import {
  * and that refusal cost MORE to build than the plain spine it withheld: 293 KB
  * and 6,050 elements against the canvas's 198 KB and 2,451 (issuegraph #133).
  * An issue with no relationship adds a card to the spine and nothing else — no
- * gutter, no arc — which is the same work the list does at any size, so it is
+ * line — which is the same work the list does at any size, so it is
  * not what the budget bounds.
  */
 export const GRAPH_NODE_BUDGET = 60;
@@ -113,7 +113,7 @@ export const CLUSTER_ONLY_BUDGET = 300;
  * this projection draws. Most become an arc between two cards. An edge whose
  * two ends share one card — a `together-with` pair, or any relationship between
  * members of one unit — draws no arc, but it is drawn: as the unit's enclosure,
- * one title per member, and as a chip on the card's badge row. So a unit's
+ * and one title per member. So a unit's
  * members count, each of them, which is also how the capsules have always
  * counted them ("3 issues" for a three-member unit) and what "related issues"
  * says. An edge `normalizeDocument` dropped — dangling, or a `together-with`
@@ -143,7 +143,7 @@ export interface GraphOptions extends SceneOptions {
    * Draw the in-column preview rather than the full-width picture.
    *
    * §16b fixes the rule and the reason: at a settings column's width the
-   * relationship arcs and both gutters cannot be drawn legibly, so in a column
+   * relationship lines and the outside column cannot be drawn legibly, so in a column
    * the graph is a spine-only preview carrying an expand affordance. The host
    * decides which — it is the only party that knows how much room it gave the
    * viewer.
@@ -229,7 +229,7 @@ function terminalMarker(
  *
  * A ROUTE TURNS TWICE, so no single axis parts it. Parted vertically, the
  * trunk's two strokes lay one on the other and `serialize-with` drew as one
- * line down the gutter; parted on the diagonal, every horizontal stub and the
+ * line down the channel; parted on the diagonal, every horizontal stub and the
  * vertical trunk alike sit one stroke apart either side, which is what the
  * "double" pattern is.
  */
@@ -303,12 +303,13 @@ function edgePaths(
  * One node, drawn as an HTML card positioned on the coordinates the layout gave
  * it.
  *
- * A CARD, NOT A LABELLED RECTANGLE, and that is the change this pass exists to
- * make. Drawing a node's text in SVG means the text neither wraps nor clips, so
- * every title had to be run through a width fit and came out truncated — the
- * "Retype the ca…" the issue names. §16b's node is three lines deep: a title
- * that wraps, an identity, and a badge row, and none of that is expressible as
- * one centred `<text>`.
+ * A CARD, NOT A LABELLED RECTANGLE. Text in SVG neither wraps nor clips, so a
+ * title drawn there ran over whatever stood beside it. A card is HTML: two
+ * lines, the title over the number and one fact (#373), and the title is cut
+ * with an ellipsis by the browser, which knows the font.
+ *
+ * NOTHING CUT IS LOST: the row's `title` and accessible name carry the whole of
+ * every title on the card, its number, its place in the order and why it waits.
  *
  * IT ALSO SETTLES WHERE FOCUS LIVES. There used to be two kinds of node — a
  * rail row for a ranked slot and an SVG group for everything else — and three
@@ -333,6 +334,7 @@ function nodeCard(
   const members = layout.slotMembers.get(key) ?? [key];
   const exclusion = document.order.excluded.find((candidate) => candidate.key === key);
 
+  const running = box.now === true ? document.host.running.find((job) => members.includes(job.key)) : undefined;
   const caveats = caveatText(issue);
   const heldBecause = [
     ...(slot?.holds ?? []).map((hold) => hold.reason),
@@ -341,21 +343,12 @@ function nodeCard(
       ? []
       : [`${treatmentFor('duplicate-of').label} ${exclusion.canonical}, which gets worked instead`]),
   ].join(' · ');
-
-  // RENDERED FROM THE CARD'S OWN DESCRIPTION, which is also what the layout
-  // counted this card's height from — see `CardBlock`. Built from a second
-  // reading of what the card should hold, four blocks in a row were added to
-  // the drawing and not to the count, and every one of them overran the box the
-  // arcs were anchored to.
-  const drawn = cardBlocks(document, key, members, box.now === true).map(
-    (block) => cardMark(document, block, key, members, slot),
-  );
-
   const label = [
-    slot === undefined ? (issue?.title ?? key) : slotLabel(document, slot),
-    heldBecause === '' ? null : heldBecause,
+    slot === undefined ? `${issue?.title ?? key} — ${issueNumber(key)}` : slotLabel(document, slot),
+    running === undefined ? '' : workedText(running),
+    heldBecause,
   ]
-    .filter((part): part is string => part !== null)
+    .filter((part) => part !== '')
     .join(' — ');
 
   return element(
@@ -365,7 +358,7 @@ function nodeCard(
       'data-ig-key': key,
       'aria-current': isSelectedKey(options.selected, key) ? 'true' : 'false',
       'aria-label': label,
-      title: heldBecause === '' ? null : heldBecause,
+      title: label,
       tabindex: focused === key ? 0 : -1,
       // By the card's key: a unit recedes whole or not at all, so its lead
       // answers for every member.
@@ -385,65 +378,33 @@ function nodeCard(
           'data-unit': members.length > 1 ? 'true' : 'false',
           'data-exclusion': exclusion === undefined ? null : 'true',
         },
-        drawn,
+        slot !== undefined && members.length > 1
+          ? [
+              element('div', { class: 'ig-card-line' }, [unitPill(members.length), cardFact(document, key)]),
+              unitBlock(document, slot),
+            ]
+          : [
+              element('span', { class: 'ig-title' }, [issue?.title ?? key]),
+              element('div', { class: 'ig-card-line' }, [
+                issue === undefined ? element('span', { class: 'ig-id' }, [issueNumber(key)]) : identity(issue),
+                cardFact(document, key),
+              ]),
+            ],
       ),
     ],
   );
 }
 
-/** A held card's reason word, or nothing. */
-function reasonWord(reason: string | null): ElementSpec | null {
-  return reason === null ? null : element('span', { class: 'ig-reason' }, [reason]);
-}
-
-/** One described block, drawn. The other half of `cardBlocks`. */
-function cardMark(
-  document: NormalizedDocument,
-  block: CardBlock,
-  key: string,
-  members: readonly string[],
-  slot: ViewerSlot | undefined,
-): ElementSpec {
-  switch (block.kind) {
-    case 'banner':
-      // A UNIT'S PILL IS `unitPill`, the row's own spelling, so its count is
-      // the same span the list sets regular and muted; the mark's text is what
-      // the layout measured, and it is that pill's words.
-      return element('div', { class: 'ig-unit-mark' }, [
-        block.mark === 'now'
-          ? element('span', { class: 'ig-now-mark' }, [block.mark])
-          : unitPill(members.length),
-        block.note === '' ? null : element('span', { class: 'ig-unit-note' }, [block.note]),
-      ]);
-    case 'head': {
-      const issue = document.byKey.get(block.key);
-      return element('div', { class: 'ig-row-head' }, [
-        element('span', { class: 'ig-title' }, [issue?.title ?? block.key]),
-        issue === undefined ? null : identity(issue),
-      ]);
-    }
-    case 'unit':
-      // Through `unitBlock`, so the enclosure and its deep links are the ones
-      // the list draws rather than a second spelling of them.
-      return slot === undefined
-        ? element('div', { class: 'ig-row-head' }, [])
-        : (unitBlock(document, slot) ?? element('div', { class: 'ig-row-head' }, []));
-    case 'badges':
-      // THE PRIORITY ALONE. A node carries its title, number and priority (RULES,
-      // Graphs, Dense neighbourhoods): the selection's lines and the Inspector
-      // carry its relationships, and its tooltip says why it is held. Built by
-      // the builder `cardBlocks` measured, so the tag drawn is the tag counted.
-      return element(
-        'div',
-        { class: 'ig-badges' },
-        // THE REASON WORD IN THE PRIORITY'S PLACE (q336; RULES 5b5f1cc; the
-        // boards draw "#2210 Parked" and "#2255 Duplicate" with no tag): the one
-        // fact about why the card is off the order, muted, else its priority.
-        [reasonWord(heldReason(document, key)) ?? cardPriorityBadge(document.byKey.get(key))].filter(
-          (badge): badge is ElementSpec => badge !== null,
-        ),
-      );
-  }
+/**
+ * The one fact beside a card's number: why it is off the order ("Parked",
+ * "Duplicate"), muted, or else its priority (q336). Never both, and never its
+ * relationships: the lines and the Inspector carry those.
+ */
+function cardFact(document: NormalizedDocument, key: string): ElementSpec | null {
+  const reason = heldReason(document, key);
+  return reason === null
+    ? cardPriorityBadge(document.byKey.get(key))
+    : element('span', { class: 'ig-reason' }, [reason]);
 }
 
 /**
@@ -476,7 +437,7 @@ function spineStations(
         'span',
         {
           class: 'ig-spine-station',
-          'data-fill': box.now === true ? 'filled' : fill,
+          'data-fill': box.now === true ? 'working' : fill,
           'data-wait': waiting ? 'serialize' : null,
           // By this station's own key, so it always agrees with its card.
           'data-recede': recedeStamp(receding.keys.has(key)),
@@ -491,7 +452,7 @@ function spineStations(
               : slot === undefined
                 ? 'held, no rank'
                 : slotPosition(slot),
-          style: `--ig-station-x:${String(box.x - theme.metrics['--ig-space'] - size)}px;--ig-station-y:${String(box.y + theme.metrics['--ig-space'])}px`,
+          style: `--ig-station-x:${String(box.x - theme.metrics['--ig-space'] - size)}px;--ig-station-y:${String(box.y + (box.height - size) / 2)}px`,
         },
         [box.now === true ? '▸' : slot?.rank === null || slot === undefined ? '—' : String(slot.rank)],
       ),
@@ -500,28 +461,11 @@ function spineStations(
   return stations;
 }
 
-/** The three column headings, set at the x of the column each names. */
-function columnHeads(layout: GraphLayout): readonly ElementSpec[] {
-  const heads: readonly (readonly [Column, string])[] = [
-    ['left', 'Explains the order'],
-    ['spine', 'The work order ↓'],
-    ['right', 'Not worked'],
-  ];
-  const drawn = new Set<Column>();
-  for (const box of layout.nodes.values()) drawn.add(box.column);
-  return heads
-    .filter(([column]) => drawn.has(column))
-    .map(([column, text]) =>
-      element(
-        'span',
-        {
-          class: 'ig-column-head',
-          'data-column': column,
-          style: `--ig-col-x:${String(layout.columnX[column])}px`,
-        },
-        [text],
-      ),
-    );
+/** The order's heading, over its cards. The outside column has none: its lines and its reason words say why a card is there. */
+function orderHead(layout: GraphLayout): ElementSpec | null {
+  return layout.spineOrder.length === 0
+    ? null
+    : element('span', { class: 'ig-column-head', style: `--ig-col-x:${String(layout.spineX)}px` }, ['The work order ↓']);
 }
 
 /**
@@ -712,7 +656,7 @@ function footerGroup(
  * A group built from `order.slots` covered the runner-held ones; adding
  * `order.excluded` covered the duplicates; and an ordinary off-order
  * relationship endpoint — an open blocker, a closed split origin — is neither,
- * so in compact mode, where the gutters are not drawn, it was in
+ * so in compact mode, where the outside column is not drawn, it was in
  * `layout.footer` and rendered by nothing at all. Two partial rules chasing one
  * set is how the key that belongs to neither goes missing, so there is one
  * rule: the layout says what it did not draw, and every one of those gets a row.
@@ -753,7 +697,7 @@ interface DrawableEdge {
  *
  * ONE PASS DECIDES WHAT DRAWS, AND ROUTING READS ONLY THAT. A trunk's slot is
  * counted from the lines it gathers, so a line that will not draw — receded, or
- * of a kind switched off — must not hold a slot in the gutter for nothing.
+ * of a kind switched off — must not hold a slot in the channel for nothing.
  */
 function drawableEdges(
   document: NormalizedDocument,
@@ -773,8 +717,7 @@ function drawableEdges(
       edge.field === 'blocked-by' ? { field: edge.field, from: edge.to, to: edge.from } : edge;
     // ONE STATION PER SLOT MEANS ONE BOX PER SLOT, so an edge inside a unit has
     // both ends on the same card and no arc to draw. It is not lost: the card
-    // lists its members, and the badge row names the relationship, which is the
-    // same treatment the list projection gives it. `edgeGeometry` answers null
+    // lists its members, as the list projection does. `edgeGeometry` answers null
     // for exactly that case, and it resolves a member to its unit's card for
     // every other — so this asks the geometry rather than deciding twice.
     const arc = edgeGeometry(layout, drawn);
@@ -789,6 +732,23 @@ function drawableEdges(
       ? []
       : [{ edge, drawn, identity, arc }];
   });
+}
+
+/**
+ * The kinds the key names: those of the lines drawn, and `together-with` when a
+ * unit's enclosure is drawn beside them. None when no line is drawn, whatever
+ * else is (RULES: "With no line drawn there is no legend").
+ */
+function drawnKinds(
+  layout: GraphLayout,
+  drawable: readonly DrawableEdge[],
+  receding: Receding,
+): ReadonlySet<EdgeField> {
+  const lines = drawable.map(({ edge }) => edge.field);
+  const unit = [...layout.nodes.keys()].some(
+    (key) => (layout.slotMembers.get(key)?.length ?? 1) > 1 && !receding.keys.has(key),
+  );
+  return new Set(lines.length > 0 && unit ? [...lines, 'together-with'] : lines);
 }
 
 export function graphScene(document: NormalizedDocument, rawOptions: GraphOptions = {}): Scene {
@@ -817,7 +777,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
   //
   // Three rounds of review found the same class here — a key published as a
   // navigation target with no focusable element behind it — in three different
-  // places: gutter nodes with no `tabindex`, then refusal mode replacing the
+  // places: outside cards with no `tabindex`, then refusal mode replacing the
   // whole canvas while the published sets still named its nodes. Patching each
   // site kept the invariant true by maintenance, which is why it kept coming
   // back.
@@ -827,8 +787,8 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
   // and draws NOTHING keyed when it refuses or is empty. Everything downstream
   // is a subset of that, so "every published target is focusable" holds by
   // construction rather than by remembering.
-  // AN EMPTY NODE MAP IS NOT AN EMPTY PANEL. In the column the gutters are not
-  // drawn, so a document whose issues are all off the order — relationships and
+  // AN EMPTY NODE MAP IS NOT AN EMPTY PANEL. In compact mode the outside column
+  // is not drawn, so a document whose issues are all off the order — relationships and
   // no ranked or running station — lays out NOTHING and puts every one of them
   // in `layout.footer`. Read as a refusal, that said "no issue in this document
   // declares a relationship" about a document full of them AND suppressed the
@@ -875,38 +835,32 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
 
   // ── the lateral axis: ONLY PAIRS WHOSE REVERSE HOLDS ──────────────────────
   //
-  // A one-way mapping is not a traversal — focus went out to a gutter node and
+  // A one-way mapping is not a traversal — focus went out to an outside card and
   // the opposite arrow answered `none`. Recording both ends fixed that, and
-  // then broke on the case one gutter node is related to TWO spine slots: each
-  // slot overwrote the gutter's single reverse entry, so `A.left = G` while
-  // `G.right = B`, and left-then-right did not come back.
+  // then broke on the case one outside card is related to TWO spine slots: each
+  // slot overwrote its single reverse entry, so `A.right = G` while
+  // `G.left = B`, and right-then-left did not come back.
   //
-  // A node has ONE neighbour per side, so a shared gutter cannot point back to
+  // A node has ONE neighbour per side, so a shared card cannot point back to
   // both — no amount of care makes it. So the invariant is the thing published:
   // a pair is written only when its reverse is still free, and a forward link
   // whose reverse could not be kept is not published either. Every pair in this
   // map is reversible, which `graph.test.ts` asserts over the whole map rather
   // than for one example.
   const lateral = new Map<string, LateralNeighbours>();
-  const opposite = (side: 'left' | 'right'): 'left' | 'right' =>
-    side === 'left' ? 'right' : 'left';
-  const linkable = (key: string, side: 'left' | 'right'): boolean =>
-    (lateral.get(key) ?? {})[side] === undefined;
-  const link = (key: string, side: 'left' | 'right', target: string): void => {
-    lateral.set(key, { ...(lateral.get(key) ?? {}), [side]: target });
-  };
+  const free = (key: string): boolean => !lateral.has(key);
 
   for (const slot of document.order.slots) {
     if (!focusable.has(slot.lead)) continue;
     // FROM THE SPINE OUTWARD, and only from there. §16f gives the lateral keys
-    // one job: leave the sequence for the gutter card that explains this rank,
-    // and come back. A gutter card linked to ANOTHER gutter card is a step that
+    // one job: leave the sequence for the outside card that explains this rank,
+    // and come back. An outside card linked to ANOTHER one is a step that
     // never touches the order at all — and it consumed the one neighbour-per-
     // side each node has, so the reverse link back to the spine could not be
     // written and the traversal stopped being reversible.
     if (layout.nodes.get(slot.lead)?.column !== 'spine') continue;
     // Every MEMBER's edges, not just the lead's: a together unit is one station
-    // with one focus key, so a gutter neighbour reachable only through its
+    // with one focus key, so an outside neighbour reachable only through its
     // second member would otherwise be unreachable by keyboard entirely.
     const touching = slot.members.flatMap((member) =>
       (document.edgesOf.get(member) ?? []).map((edge) =>
@@ -914,19 +868,14 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
       ),
     );
 
-    for (const side of ['left', 'right'] as const) {
-      const target = touching.find(
-        (other) =>
-          focusable.has(other) &&
-          layout.nodes.get(other)?.column === side &&
-          // Both directions have to be free, or the pair is not reversible.
-          linkable(slot.lead, side) &&
-          linkable(other, opposite(side)),
-      );
-      if (target === undefined) continue;
-      link(slot.lead, side, target);
-      link(target, opposite(side), slot.lead);
-    }
+    // RIGHT IS OUT AND LEFT IS BACK, because the outside column stands right of
+    // the order. Both directions have to be free, or the pair is not reversible.
+    const target = touching.find(
+      (other) => focusable.has(other) && layout.nodes.get(other)?.column === 'outside' && free(other),
+    );
+    if (target === undefined || !free(slot.lead)) continue;
+    lateral.set(slot.lead, { right: target });
+    lateral.set(target, { left: slot.lead });
   }
 
   // A NODE NO STATION REPRESENTS HAS NO KEYBOARD EXISTENCE AT ALL. The canvas
@@ -952,7 +901,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
   if (!refused) {
     // THE FOOTER GROUP'S KEYS TOO. Its rows are drawn beneath the stage rather
     // than on a column, so a set derived from the laid-out nodes alone reached
-    // none of them — and in compact mode, where the gutters are not drawn, that
+    // none of them — and in compact mode, where the outside column is not drawn, that
     // is every off-order endpoint the panel still lists.
     // `ordered` IS `focusOrder`'s membership, kept in step with every push, so
     // the test is a lookup where `includes` scanned the whole order per node.
@@ -964,7 +913,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
     }
   }
 
-  // A GUTTER NODE IS REACHABLE SIDEWAYS WITHOUT BEING A POSITION IN THE ORDER,
+  // AN OUTSIDE CARD IS REACHABLE SIDEWAYS WITHOUT BEING A POSITION IN THE ORDER,
   // so the set that can hold focus is wider than the order that walks it.
   // `focusOrder` LEADS, so the first entry is the same under either — which is
   // why this is built AFTER the pass above rather than before it. Built first,
@@ -986,8 +935,18 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
 
   const diagnostics: string[] = [];
   let canvas: ElementSpec | null;
+  let kinds: ReadonlySet<EdgeField> = new Set();
+  // WITH EVERY KIND TURNED OFF THE DOCUMENT HERE IS CUT DOWN TO THE PICKED ISSUE,
+  // so it holds no relationship and perhaps no order, and every sentence read
+  // off it alone is false (#378). The switch at the foot is what knows why. A
+  // column draws no switch, so there is none to point at.
+  const turnedOff = nodeCount === 0 && !layout.compact && everyKindOff(options.legendSwitch);
 
-  if (statesItsOwnCause(document) && (drawsNothing || nodeCount === 0)) {
+  if (turnedOff) {
+    // BEFORE THE HOST'S NOTICE: it does not explain this, and what is said here
+    // is read off the switch, so it is true whatever the notice says.
+    canvas = emptyState('All lines are turned off. Turn on a kind below to see its lines.');
+  } else if (statesItsOwnCause(document) && (drawsNothing || nodeCount === 0)) {
     // THE HOST'S NOTICE IS THE PANEL'S ONE CAUSE STATEMENT — see `linear.ts`.
     // This arm's sentence is the worse of the two to leave standing: it names
     // RELATIONSHIPS, so an unreadable index or a running import would be
@@ -1015,7 +974,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
     const off = switchedOff(options.legendSwitch);
     // No arcs in the column: §16b says they cannot be drawn legibly there, and
     // an arc drawn illegibly is worse than an arc a reader knows to expand for.
-    // The badge row on every card still names the relationship.
+    // The list names each row's first relationship.
     const drawable = layout.compact ? [] : drawableEdges(document, layout, receding, off);
     // ONE ISSUE SELECTED, ITS LINES SHARE A TRUNK PER KIND AND DIRECTION (RULES,
     // Graphs, Dense neighbourhoods). With nothing selected, a set, or a
@@ -1023,6 +982,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
     // into and out of one selection, and a set has no one card to gather on.
     const hub = typeof options.selected === 'string' ? options.selected : null;
     const routes = hub === null ? [] : trunkRoutes(layout, hub, drawable.map(({ drawn }) => drawn), theme);
+    kinds = drawnKinds(layout, drawable, receding);
     drawable.forEach(({ edge, identity, arc }, index) => {
       const route = routes[index] ?? null;
       const geometry = route?.geometry ?? arc;
@@ -1068,7 +1028,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
 
     // THE SPINE ITSELF, painted first so every arc bows off a line that is
     // already there. It spans the stations and no further: a line running the
-    // full height of the canvas would imply order where the gutters sit.
+    // full height of the canvas would imply order beside the outside column.
     const spine =
       layout.spineOrder.length === 0
         ? null
@@ -1095,15 +1055,17 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
     );
   }
 
-  // ONE LIST PER COLUMN, LABELLED THE WAY ITS HEADING IS. Every card in one
-  // list called "work order" told a screen reader that the left gutter's
-  // explanations and the right gutter's never-worked issues are ordered work —
-  // which is the opposite of what those two columns exist to say, and what
-  // their own visible headings say instead.
+  // WHATEVER THE CANVAS DREW: with the kinds of a picked issue switched off, an
+  // issue outside the order has no card either, and the switch is the way back.
+  // A column draws no line, so it has no kind to switch.
+  const foot = legend(kinds, layout.compact ? undefined : options.legendSwitch);
+  const detached = options.detachLegend === true;
+
+  // ONE LIST PER COLUMN. Every card in one list called "work order" told a
+  // screen reader that the issues outside the order are ordered work.
   const columns: readonly (readonly [Column, string])[] = [
     ['spine', 'work order'],
-    ['left', 'explains the order'],
-    ['right', 'not worked'],
+    ['outside', 'outside the order'],
   ];
   const cardLists = refused
     ? []
@@ -1128,10 +1090,6 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
       // container that declines the frame does not know which projection it
       // was handed.
       'data-frame': options.frame === false ? 'none' : undefined,
-      // See `SceneOptions.dockLegend`; stamped on all three roots, because every
-      // projection draws the same legend and the container's scrollport does not
-      // change with the projection.
-      'data-legend': options.dockLegend === true ? 'docked' : undefined,
       // Stamped on all three roots rather than on the one that draws rows.
       // A projection toggle must not silently drop a host's decision, and
       // the graph carries a footer group of rows of its own. See
@@ -1176,7 +1134,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
             [
               canvas,
               element('div', { class: 'ig-rail' }, [
-                ...columnHeads(layout),
+                orderHead(layout),
                 ...cardLists,
                 ...spineStations(document, layout, theme, receding),
               ]),
@@ -1188,7 +1146,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
       // row — no phase, no elapsed time — when it did. The band is what §16a
       // uses where there is no spine to put a station on, and a refusal is
       // exactly that case.
-      refused ? nowRows(document) : null,
+      refused ? nowRows(document, options.selected) : null,
       refused ? refusalOrder(document, options, navigable.focused) : null,
       // §16a'S FOOTER GROUP, ON THE GRAPH. A runner-held slot that blocks
       // nothing on the spine has no column to sit in — it is neither the order
@@ -1197,12 +1155,12 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
       // one-line-each group the list draws, which is also what keeps the two
       // projections showing the same set of issues.
       refused ? null : footerGroup(document, layout, options, navigable.focused, receding),
-      document.isolated.length === 0
+      document.isolated.length === 0 || turnedOff
         ? null
         : element('p', { class: 'ig-count' }, [
             `${String(document.isolated.length)} ${document.isolated.length === 1 ? 'issue has' : 'issues have'} no relationships, so ${document.isolated.length === 1 ? 'it is' : 'they are'} not drawn`,
           ]),
-      legend(options.legendSwitch),
+      detached ? null : foot,
       // LAST, because §16h calls it the panel FOOTER and the legend is a footer
       // bar. Above it, the line was not the last thing on the panel.
       adoptionNote(document, options.chrome),
@@ -1218,6 +1176,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
     // once. So the footer group stays where the canvas puts it and this field
     // says so. See `SceneOptions.detachFooter`.
     footer: null,
+    legend: detached ? foot : null,
     focusOrder,
     navigable: navigableKeys,
     lateral,

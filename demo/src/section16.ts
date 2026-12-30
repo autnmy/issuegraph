@@ -19,6 +19,7 @@ import { projectDocument } from './document.ts';
 import { type DemoStateName, hostFacts, runningSince, showsOrder } from './host.ts';
 import { explainDocument } from './order.ts';
 import { SCENARIOS, type ScenarioName, adoptionFor } from './seed.ts';
+import { DARK_THEME } from './theme.ts';
 
 /**
  * The moment the page draws itself at.
@@ -150,6 +151,18 @@ export function panelDocument(id: string): ReturnType<typeof projectDocument>['v
   return projectionFor(panel, id).viewer;
 }
 
+/** One panel as the page draws it, in the state it is in now. */
+export function renderPanel(id: string, state: PanelState): ReturnType<typeof renderViewer> {
+  return renderViewer(panelDocument(id), {
+    projection: state.projection,
+    compact: state.compact,
+    theme: DARK_THEME,
+    // The page performs what the header publishes, so it says so — the viewer
+    // draws no control for a host that has not.
+    switchable: true,
+  });
+}
+
 /**
  * Draw every panel, and perform what its header publishes.
  *
@@ -168,13 +181,7 @@ export function draw(): void {
     if (host === null) return;
     // PER PANEL, NOT ONCE FOR THE PAGE. Each panel is a reproduction of its own
     // frame now, and the state and the document are what differ between them.
-    const result = renderViewer(panelDocument(id), {
-      projection: state.projection,
-      compact: state.compact,
-      // The page performs what the header publishes, so it says so — the viewer
-      // draws no control for a host that has not.
-      switchable: true,
-    });
+    const result = renderPanel(id, state);
     // ONE STYLESHEET FOR THE PAGE. The viewer emits the same bytes every time,
     // so installing it per panel would be one identical copy per panel.
     if (!styled) {

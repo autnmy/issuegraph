@@ -59,6 +59,7 @@ import {
   adoptionFor,
 } from './seed.ts';
 import type { DemoSource, NextOutcome } from './source.ts';
+import { DARK_THEME } from './theme.ts';
 import { STAMPED_PACKAGES, VERSIONS } from './versions.ts';
 
 /** "#2231, #2229 and #2239": the set as the board names it in the batch words (#249). */
@@ -519,8 +520,8 @@ export const PAPER_THEME: Theme = extendTheme(defaultTheme, {
     '--ig-state-failed-fill': '#F6E3DC',
     // The light ground an attention note's title sits on.
     '--ig-state-conflict-fill': '#F7EDD3',
-    // The paper accent, for work in flight.
-    '--ig-state-progress': '#0A5B8A',
+    // The violet above, for work in flight, as in `DARK_THEME`.
+    '--ig-state-progress': '#6B2E9E',
     // The export's light fill-strong: its dark ink at 8% over the ground.
     '--ig-fill-strong': 'rgb(25 28 34 / 0.08)',
     // The two state hues again, for the dot that marks each state.
@@ -530,7 +531,7 @@ export const PAPER_THEME: Theme = extendTheme(defaultTheme, {
 });
 
 export function themeFor(name: ThemeName): Theme {
-  return name === 'paper' ? PAPER_THEME : defaultTheme;
+  return name === 'paper' ? PAPER_THEME : DARK_THEME;
 }
 
 /**

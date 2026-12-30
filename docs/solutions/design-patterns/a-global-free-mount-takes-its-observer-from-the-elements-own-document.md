@@ -29,7 +29,7 @@ applies_when:
 - **Take the observer from the element's own document.** Both mounts read `ownerDocument.defaultView?.ResizeObserver`. In the viewer that is `doc.defaultView?.ResizeObserver`. `SpecDocument` in `packages/viewer/src/element.ts` gains an optional `defaultView` typed as only the slice the mount reads. In a browser this is the same constructor as the global. A test injects a fake on the document (`TestDocument.defaultView`, `testResizeObservers()` in `packages/viewer/src/testing/document.ts`) or on the jsdom window, which is the element's `defaultView`.
 - **Keep measuring separate from watching.** Each mount measures its box with `getBoundingClientRect` and applies the rule before the first draw, whether or not an observer exists. It attaches the observer only when the document offers one. A document with no view, or a view with no observer, still gets the rule at mount and loses only the resize watch. A missing `getBoundingClientRect` means "never narrow", not an error.
 - **Prove the global is not used.** The viewer tests install a counting `ResizeObserver` on `globalThis` and assert it recorded no use, including for documents whose `defaultView` is unset, `null`, or `{}`. Without that, a fallback to the global passes every other test.
-- **Give the root its own observer in the editor.** `packages/editor/src/workspace/mount.ts` builds `rootResize` instead of reusing `railResize`, because `dockRailLegend` disconnects and re-observes `railResize` on every redraw.
+- **Watch the element that a redraw never replaces.** `packages/editor/src/workspace/mount.ts` builds `rootResize` on the element the host passed, once, and not on a zone that every redraw rebuilds.
 - **Ignore a callback after `destroy`.** Both callbacks start with `if (destroyed) return;`, because a browser can deliver a callback it queued before `disconnect()`. The fake's `fire()` still runs after `disconnect()` so a test can check this.
 
 ## Why it matters
@@ -40,6 +40,6 @@ Tying the rule to the observer would leave a server-built or older document with
 
 - PR #289 adds `defaultView?: { ResizeObserver?: ... } | null` to `SpecDocument` in `packages/viewer/src/element.ts`.
 - `packages/viewer/src/mount.ts` measures with `measuresNarrow()` before `draw()`, then builds `resizeWatch` from `doc.defaultView?.ResizeObserver` only when defined, and disconnects it in `destroy()`.
-- `packages/editor/src/workspace/mount.ts` builds `rootResize` from `doc.defaultView?.ResizeObserver`, with a comment naming why it is not `railResize`.
+- `packages/editor/src/workspace/mount.ts` builds `rootResize` from `doc.defaultView?.ResizeObserver`, with a comment naming why it watches the element and not the window.
 - `packages/viewer/src/mount.test.ts` adds the tests that take the observer only from the container document and that reduce at mount with no observer, each asserting the counting global saw no use.
 - `packages/viewer/src/testing/document.ts` adds `MeasuredTestElement`, `createMeasuredContainer` and `testResizeObservers()`.

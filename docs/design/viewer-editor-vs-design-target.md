@@ -172,7 +172,7 @@ A struck class (`~~SI~~`) means the gap is closed; the class records what it was
 | 3 | Provenance placement | in the inspector, under `WHY RANK n`; §16f makes it `→ expand` on a row | **MET at `bce5a2f`** — expandable: `→` opens a row (`mount.ts:2431-2447` handles `expand:<key>`, `linear.ts:305-312` sets `aria-expanded`); keyboard only. Was: **PARTIAL `28a83a5`** — no longer inline on the row (`display: none` at rail density), but **there is no expand affordance**, so a rail reader reaches it only through the inspector. §16f's `→ expand` does not exist | ~~SI~~ |
 | 4 | Rail heading | `WORK ORDER` | **OPEN at `bce5a2f`** — `viewer/src/parts.ts:467` still reads `Order preview`. Was: `ORDER PREVIEW` — which is §16's name for the read-only surface | **SI** |
 | 5 | Rail header controls | `filter` control + total count `312` | **OPEN at `bce5a2f`** — `parts.ts:463-472`: label, projection toggle, stamp and size; no filter. Was: three count chips (`8 ranked`, `6 ready now · cap 2`, `6 held`), no filter control | **SI** |
-| 6 | Relationship legend | not present in the workspace | **OPEN at `bce5a2f`** — `legend()` drawn unconditionally at `linear.ts:590` and `graph.ts:1043`. Was: present **twice** — 229px in the rail, 88px in the canvas | **MS** |
+| 6 | Relationship legend | not present in the workspace | **CLOSED (#373)** — one key, at the graph's foot, naming only the kinds it draws; none in the rail or the tree. Was open at `bce5a2f`: `legend()` drawn unconditionally at `linear.ts:590` and `graph.ts:1043`. Was: present **twice** — 229px in the rail, 88px in the canvas | **MS** |
 | 7 | `NOW` block | ~~not present~~ **`16a` draws it** — my original cell was wrong, see [3b](#3b-design-answered--and-two-of-my-four-questions-were-my-own-misreading) | **CLOSED `28a83a5`** — a 53px first row of the rail carrying a `now` mark and no rank number. It never printed a rank; what was wrong was its 83px height | ~~MS~~ |
 | 8 | Zone proportions | ≈ 390 / 575 / 330 (30 / 45 / 25) | **MET at `bce5a2f`** — `workspace/styles.ts:124-130` sets 50ch / 1fr / 42ch; measured 390 / 664 / 328 at 1440px. Was: 312 / 758 / 312 (22 / 54 / 22) — narrowest rail carrying the most content | ~~SI~~ |
 | 9 | Header counts | `312 open` · `64 encoded` · `◆ 3 encoding problems` | **OPEN at `bce5a2f`** — `open · encoded` shows (`render.ts:2068`); the audit chip is `surface.ts:322-323` count + `audit`, no `◆`. Was: `297 open · 126 encoded` present at scale; audit chip reads `6 audit` with no `◆` | **SI** |
@@ -298,7 +298,8 @@ implementation had *"invented"* it. **`16a`'s first row is
 `NOW · Fix flaky auth integration test · autnmy/descant-web#499 · Review · 12m ·
 working`.** Showing it is correct. Design's ruling is about its *shape*: a raised
 first row of the rail, above rank 1, **carrying no rank number** — because run
-state appears exactly twice and never earns a rank slot.
+state appears exactly twice and never earns a rank slot. The later board draws it
+as a plain order row with the progress dot and no rank, and #366 follows that.
 
 ### What stands
 

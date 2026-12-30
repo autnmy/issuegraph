@@ -22,7 +22,6 @@ import {
   emptyState,
   hostHeader,
   identity,
-  legend,
   provenanceLine,
   statesItsOwnCause,
 } from '../parts.ts';
@@ -263,18 +262,12 @@ export function treeScene(document: NormalizedDocument, options: SceneOptions = 
       // container that declines the frame does not know which projection it
       // was handed.
       'data-frame': options.frame === false ? 'none' : undefined,
-      // See `SceneOptions.dockLegend`; stamped on all three roots, because every
-      // projection draws the same legend and the container's scrollport does not
-      // change with the projection.
-      'data-legend': options.dockLegend === true ? 'docked' : undefined,
       // See `SceneOptions.density`; stamped on all three roots so a
       // projection toggle cannot drop the host's decision.
       'data-density': options.density,
       'data-ig-condition': conditionKind(document, options.chrome),
       'aria-label': 'issues and their sub-issues',
     },
-    // The legend last, as a footer bar, the way §16b draws it — one placement
-    // for all three projections, so a reader meets the grammar in one place.
     [
       options.chrome === false
         ? null
@@ -283,9 +276,7 @@ export function treeScene(document: NormalizedDocument, options: SceneOptions = 
       // directly — the same position relative to the order it qualifies.
       conditionNotice(document, options.chrome),
       body,
-      legend(),
-      // LAST, because §16h calls it the panel FOOTER and the legend is a footer
-      // bar. Above it, the line was not the last thing on the panel.
+      // LAST, because §16h calls it the panel FOOTER.
       adoptionNote(document, options.chrome),
     ],
   );
@@ -302,6 +293,7 @@ export function treeScene(document: NormalizedDocument, options: SceneOptions = 
     // virtualizes, so `detachFooter` has no footer here to move. See
     // `SceneOptions.detachFooter`.
     footer: null,
+    legend: null,
     focusOrder,
     navigable: focusOrder,
     lateral,

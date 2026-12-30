@@ -109,10 +109,10 @@ const compIssues: readonly StoredIssue[] = [
   { ref: '541', title: 'Decide on cookie domain strategy', state: 'open' },
   // The one duplicate: excluded from the order, canonical still open.
   { ref: '455', title: 'Login expires randomly', state: 'open' },
-  // The left gutter's "open · not eligible": the blocker that explains #530's
+  // The "open · not eligible" card beside the order: the blocker that explains #530's
   // hold, outside the order because no pick-order query reaches it.
   { ref: '602', title: 'Vendor SDK upgrade v3', state: 'open' },
-  // The right gutter's "closed · split origin".
+  // The "closed · split origin" card beside the order.
   { ref: '470', title: 'Add usage-based billing', state: 'closed' },
 ];
 

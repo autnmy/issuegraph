@@ -571,9 +571,6 @@ describe('§16h: zero adoption reads complete, not degraded', () => {
   });
 
   it('carries no relationship badge at all', () => {
-    // ON THE BADGE CLASS, not on the bare attribute: the legend draws a SAMPLE
-    // of every edge kind whatever the document holds, so a bare `data-edge=`
-    // count reads the legend as rows.
     const markup = renderViewer({ ...wide, host: { freshness: FRESHNESS } }, { projection: 'linear' }).markup;
     const badges = markup.match(/class="ig-badge" data-edge="/g) ?? [];
     assert.deepEqual(badges, [], 'a zero-edge document drew a relationship badge');

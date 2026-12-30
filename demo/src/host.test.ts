@@ -146,7 +146,7 @@ describe('the demo supplies every host fact the port carries', () => {
       new RegExp(`<span class="ig-count-chip" data-count="held">${String(host.counts?.held)} held</span>`),
     );
     assert.match(markup, /<p class="ig-freshness" data-stale="false"><span>as of <span class="ig-id">14:32<\/span> · 2m ago<\/span><button class="ig-refresh" type="button" data-ig-command="refresh">refresh<\/button><\/p>/);
-    assert.match(markup, /<li class="ig-now-row" data-ig-group="499" aria-label="Fix flaky auth integration test — Review · 14m">/);
+    assert.match(markup, /<li class="ig-now-row" data-ig-group="499">[^]*?Fix flaky auth integration test<[^]*? · Being worked · Review, 14m<[^]*?<\/li>/);
     assert.equal((markup.match(/data-ig-key="499"/g) ?? []).length, 0, 'the running issue also holds a slot');
     assert.match(markup, /<span class="ig-badge" data-hold="Claimed">Claimed<\/span>/);
     assert.match(markup, /<span class="ig-badge" data-hold="Parked">Parked<\/span>/);
@@ -257,7 +257,7 @@ describe('the refresh control reaches the host', () => {
       // mount's own redraw the drawn stamp was one read behind.
       assert.equal(stamp(), stampOf(OBSERVED));
       // The identity carries its "#" since #296.
-      assert.equal(elapsed(), '#499 · Review · 12m');
+      assert.equal(elapsed(), '#499 · Being worked · Review, 12m');
 
       // RE-QUERIED PER CLICK: every redraw rebuilds the control, so a reference
       // taken once would dispatch into a detached node after the first read.
@@ -273,7 +273,7 @@ describe('the refresh control reaches the host', () => {
       assert.equal(hydrations, 2, 'the click did not re-read the mirror');
       assert.equal(stamp(), stampOf(current), 'the drawn stamp is not the newest read');
       // The job started once, at mount; a refresh does not wind it back.
-      assert.equal(elapsed(), '#499 · Review · 22m');
+      assert.equal(elapsed(), '#499 · Being worked · Review, 22m');
       const landed = current;
 
       // A READ THAT FAILED IS NOT A READ. The store keeps the last good document

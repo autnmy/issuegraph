@@ -11,7 +11,7 @@ import {
   doublePlacedDocument,
   fixtureDocument,
   heldTogetherDocument,
-  sharedGutterDocument,
+  sharedOutsideDocument,
 } from './testing/fixtures.ts';
 import { COLOR_TOKENS, defaultTheme, extendTheme, themeCss } from './theme.ts';
 import { CLUSTER_ONLY_BUDGET, GRAPH_NODE_BUDGET } from './projections/graph.ts';
@@ -68,7 +68,7 @@ describe('renderViewer', () => {
   it('moves the drawing when a theme changes its geometry', () => {
     // The other half of the theming contract: geometry is theme data too, so a
     // metric override has to reach the SVG coordinates and not only the CSS.
-    const taller = extendTheme(defaultTheme, { metrics: { '--ig-card-line': 36 } });
+    const taller = extendTheme(defaultTheme, { metrics: { '--ig-row-height-dense': 72 } });
     const base = renderViewer(fixtureDocument, { projection: 'graph' });
     const rethemed = renderViewer(fixtureDocument, { projection: 'graph', theme: taller });
 
@@ -113,14 +113,14 @@ describe('renderViewer', () => {
   it('holds the whole navigation contract, for every projection and every shape', () => {
     // FOUR INVARIANTS, NOT FOUR EXAMPLES. Three review rounds kept finding the
     // same class — a published navigation target the markup cannot honour —
-    // each time in a place the previous round's test did not reach: a gutter
-    // node, a refusal, an enclosure winning the index, an excluded row with a
+    // each time in a place the previous round's test did not reach: an outside
+    // card, a refusal, an enclosure winning the index, an excluded row with a
     // hardcoded `-1`. Asserting the CONTRACT across every projection and every
     // shape is what leaves the class nothing to hide in.
     const shapes = [
       ['fixture', fixtureDocument],
       ['held-together', heldTogetherDocument],
-      ['shared-gutter', sharedGutterDocument],
+      ['shared-outside', sharedOutsideDocument],
       ['double-placed', doublePlacedDocument],
       ['refusal-capsules', crowdedDocument(GRAPH_NODE_BUDGET + 1)],
       ['refusal-clusters', crowdedDocument(CLUSTER_ONLY_BUDGET + 1)],
@@ -252,47 +252,6 @@ describe('the outer frame, and the container that declines it', () => {
       .map((text) => text.trim())
       .filter((text) => text !== '');
     assert.deepEqual(declarations.sort(), ['background: transparent', 'border-radius: 0', 'border: 0']);
-  });
-});
-
-describe('the docked legend, and the scrollport it needs', () => {
-  it('leaves the legend in the flow unless a container asks for the dock', () => {
-    for (const projection of ['linear', 'graph', 'tree'] as const) {
-      const markup = renderViewer(fixtureDocument, { projection }).markup;
-      assert.equal(
-        /data-legend=/.test(markup),
-        false,
-        `${projection} docks unasked, and a viewer at its natural height has no scrollport but the page`,
-      );
-    }
-  });
-
-  it('stamps data-legend on all three roots when a container asks', () => {
-    for (const projection of ['linear', 'graph', 'tree'] as const) {
-      const markup = renderViewer(fixtureDocument, { projection, dockLegend: true }).markup;
-      assert.match(markup, /data-legend="docked"/, `${projection} did not dock its legend`);
-    }
-  });
-
-  it('lifts the root\u2019s clip, which is the whole mechanism', () => {
-    // THE DECLARATION THAT LOOKS LIKE A TIDY-UP AND IS THE FEATURE. Sticky
-    // positions against the nearest SCROLLPORT, and a root left at
-    // `overflow: hidden` is one — so the legend would stick to a box that never
-    // scrolls, which is the box it already sat at the bottom of. Nothing moves
-    // and nothing errors: the sticky rule below would read as though it worked.
-    const css = viewerStylesheet.replace(/\/\*[\s\S]*?\*\//g, '');
-    const docked = /\.ig-viewer\[data-legend='docked'\] \{([^}]*)\}/.exec(css);
-    assert.ok(docked, 'the docked root has no rule, so it is still its own scrollport');
-    assert.match(docked[1] as string, /overflow:\s*visible/);
-
-    const legend = /\.ig-viewer\[data-legend='docked'\] > \.ig-legend \{([^}]*)\}/.exec(css);
-    assert.ok(legend, 'the docked legend has no rule of its own');
-    assert.match(legend[1] as string, /position:\s*sticky/);
-    assert.match(
-      legend[1] as string,
-      /bottom:\s*0/,
-      'the dock needs a default edge for a container with nothing else pinned there',
-    );
   });
 });
 

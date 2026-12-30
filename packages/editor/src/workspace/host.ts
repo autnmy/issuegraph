@@ -1387,9 +1387,8 @@ export function railSlackFor(count: number): number {
 /**
  * Which order row a rail scroll offset points at.
  *
- * THE ROWS DO NOT START AT THE TOP OF THE RAIL. The legend sits above them, and
- * so do the host header and the NOW list when the host supplies them — and the
- * NOW list is one row per running job, unbounded. Dividing the raw offset by
+ * THE ROWS DO NOT START AT THE TOP OF THE RAIL. The host header and the NOW
+ * list sit above them when the host supplies them — and the NOW list is one row per running job, unbounded. Dividing the raw offset by
  * the row pitch read that chrome as rows: with enough jobs the window advanced
  * past ranks the reader had not reached, and the rows chased the scroll
  * position. The chrome's height is measured and subtracted first, so the

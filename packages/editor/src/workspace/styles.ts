@@ -351,7 +351,8 @@ export const workspaceStylesheet = `
    children to fit before it scrolls them, and the rail's virtualization reads
    row positions off a fixed pitch — a squeezed viewer would put every offset on
    the wrong row. Every child keeps its natural height and the zone scrolls. */
-.ig-zone[data-zone='rail'] > * {
+.ig-zone[data-zone='rail'] > *,
+.ig-zone[data-zone='canvas'] > * {
   flex: none;
 }
 
@@ -431,6 +432,13 @@ export const workspaceStylesheet = `
 .ig-zone[data-zone='canvas'] {
   grid-area: canvas;
   overflow: auto;
+  /* A COLUMN, SO THE FOOT CAN TAKE THE SPACE A SMALL GRAPH LEAVES. */
+  display: flex;
+  flex-direction: column;
+  /* THE FOOT COVERS THE ZONE'S LAST LINES, so a card or a list scrolled into
+     view comes to rest above it: two rows of the key, the gap between them and
+     its padding. */
+  scroll-padding-block-end: calc(var(--ig-font-size-small) * var(--ig-line-height) * 2 + var(--ig-space-wide) + var(--ig-space) * 2);
   /* THE OVERLAY'S CONTAINING BLOCK. §17d's panel is positioned against THIS
      zone rather than the workspace, and that is what keeps it off the rail
      without a magic offset: the rail is a different grid area, so an absolutely
@@ -439,6 +447,28 @@ export const workspaceStylesheet = `
      finding is largely a question of what it would do to the order, so the
      order has to stay readable while you judge." */
   position: relative;
+}
+
+/* THE FOOT STANDS AT THE BOTTOM OF THE ZONE, however few cards there are, and
+   the cards scroll above it (RULES, Graphs). The rail's footer is placed the
+   same way and says why it takes both the margin and the sticky edge; it is
+   opaque for the same reason, too. */
+.ig-zone[data-zone='canvas'] > .ig-legend {
+  background: var(--ig-bg);
+  bottom: 0;
+  margin-block-start: auto;
+  position: sticky;
+}
+
+/* THE ORDER'S OWN READINESS KEY stands in only where no graph is beside the
+   order to carry it. The last row's rule is the one line above it. */
+.ig-zone[data-zone='rail'] > .ig-legend {
+  border-block-start: 0;
+  display: none;
+}
+
+.ig-zone[data-zone='rail'] .ig-legend-keys {
+  margin-inline-start: 0;
 }
 
 /* §17f'S CAPTION, AND IT IS THE ZONE'S FIRST ROW. Frame 17a puts it above the
@@ -705,7 +735,7 @@ export const workspaceStylesheet = `
 
    IT DREW A 330px CYAN BLOCK UNTIL #122, and the comment above it — unchanged
    here because it was right — is how the defect survived. --ig-spine-width is
-   §16b's SPINE CARD WIDTH (330), not a stroke; the sentence "the width is the
+   the graph's CARD WIDTH (330 then), not a stroke; the sentence "the width is the
    theme's spine, so the bar scales with the rest of the rail" reads as a
    scaling argument and is a token mix-up. --ig-accent is the cyan the panel
    spends once on the number an operator acts on, and it is not the attention
@@ -2194,28 +2224,6 @@ ${heldRailDeclarations}
   gap: var(--ig-space-snug);
 }
 
-/* ONE KEY PER SURFACE, AND THE CANVAS KEEPS IT.
-
-   Both zones hold a viewer, so both draw the grammar legend, and this surface
-   showed the same five line styles twice side by side at the same moment. It is
-   the defect chrome: false already answers one line higher — §16's panel has
-   ONE header — and render.ts records the reasoning for which zone yields:
-   four of the five entries are LINE styles and the rail draws no lines, only
-   badges, so the key belongs beside the strokes it is about. It is the cheaper
-   zone to spend it in, too: one or two wrapped rows of a wide column against
-   four rows of a 336 rail the order needs.
-
-   REACHING A VIEWER CLASS, FROM INSIDE THIS SURFACE'S OWN ROOT, FOR A STATE
-   THAT PACKAGE DOES NOT MODEL — which is the exemption reevaluate/styles.ts
-   already states and uses for the greyed rail. The viewer cannot answer this:
-   each instance is correct on its own and the duplication only exists in the
-   composition, which is this package's. Nothing here changes how a legend looks
-   anywhere else, and the markup is untouched — the rail still RENDERS its key,
-   so the two rules below can hand it back without re-rendering anything. */
-.ig-workspace[data-canvas-legend='drawn'] .ig-zone[data-zone='rail'] .ig-legend {
-  display: none;
-}
-
 /* THE ORDER'S STRIP AND THE PANEL'S HEAD exist only while the order is folded
    (#313); every layout but the folded one leaves them out. The strip's head is
    48 tall like a zone head, with one centred 32 ghost icon button. */
@@ -2383,16 +2391,6 @@ ${heldRailDeclarations}
    gives it, so the zone that yields in between is not yielding here at all.
    That is the order the rule names. */
 @container ig-workspace (width < ${GRAPH_FOLDS_BELOW}px) {
-  /* THE RAIL TAKES THE KEY BACK, BECAUSE THERE IS NO CANVAS TO CARRY IT. Below
-     this width §17k collapses the canvas to a four-character strip, so the zone
-     the rule above defers to is not on screen — and the station fills the rail
-     draws itself would have no key at all. display: flex rather than revert
-     because that is what .ig-legend is; the value has to be restated, which is
-     the price of a single-sided condition and is paid here in one place. */
-  .ig-workspace[data-canvas-legend='drawn'] .ig-zone[data-zone='rail'] .ig-legend {
-    display: flex;
-  }
-
   .ig-workspace,
   .ig-workspace[data-inspector='lifted'] {
     grid-template-areas:
@@ -2446,6 +2444,11 @@ ${heldRailDeclarations}
   /* THE INSPECTOR IS BACK, SO THE LOG'S COPY STANDS DOWN AGAIN. */
   .ig-workspace[data-inspector='dismissed'] .ig-log-recovery[data-ig-inspected] {
     display: none;
+  }
+
+  /* THE GRAPH IS FOLDED AND ITS FOOT WITH IT, so the order carries the key. */
+  .ig-workspace[data-canvas='strip'] .ig-zone[data-zone='rail'] > .ig-legend {
+    display: flex;
   }
 
   .ig-workspace[data-canvas='strip'] .ig-canvas-strip {
@@ -2670,18 +2673,13 @@ ${heldRailDeclarations}
     visibility: hidden;
   }
 
-  /* THE ORDER'S KEY IS ITS READINESS KEY, AT THE END OF THE LIST (issue 296).
-     Docked, the rail's legend stuck to the bottom of a phone's short view and,
-     wrapping its five relationships and four readiness keys onto many lines,
-     left room for about two rows of the order. The export's list ends with a
-     readiness key, and its rows print each relationship's words beside its
-     icon, so here the bar scrolls with the list and keeps the readiness key
-     alone. */
-  .ig-workspace .ig-zone[data-zone='rail'] .ig-viewer[data-legend='docked'] > .ig-legend {
-    position: static;
+  /* NO GRAPH IS DRAWN HERE, so the readiness key follows the ranked rows and no
+     other view has a foot. */
+  .ig-workspace .ig-zone[data-zone='rail'] > .ig-legend {
+    display: flex;
   }
 
-  .ig-workspace .ig-zone[data-zone='rail'] .ig-legend > .ig-legend-item {
+  .ig-workspace .ig-zone[data-zone='canvas'] > .ig-legend {
     display: none;
   }
 
@@ -2706,6 +2704,13 @@ ${heldRailDeclarations}
     .ig-zone[data-zone='canvas']
     > .ig-canvas-toolbar:not(.ig-audit-overlay) {
     display: flex;
+  }
+
+  /* NOR THE FOOT, which the first of these rules would draw again. */
+  .ig-workspace[data-tab='sub-issues'][data-canvas='strip']
+    .ig-zone[data-zone='canvas']
+    > .ig-legend:not(.ig-audit-overlay) {
+    display: none;
   }
 
   /* A TOOLBAR HOLDING NOTHING BUT THE HIDDEN SWITCH would be an empty bordered

@@ -55,26 +55,28 @@ describe('navigate', () => {
     // The design's rule, made falsifiable: the layout places 104 immediately
     // after 103, and rank order skips it because a together unit is ONE station.
     const scene = graph();
-    // The five subjects the order holds, in rank order, then the gutter card the
-    // graph draws and the list does not.
-    assert.deepEqual([...scene.focusOrder], ['102', '101', '103', '105', '106', 'other/repo#7']);
+    // The five subjects the order holds, in rank order, then the outside cards no
+    // sideways step reaches: 103 already goes to 105, so its origin 107 is walked to.
+    assert.deepEqual([...scene.focusOrder], ['102', '101', '103', '105', '106', '107', 'other/repo#7']);
     assert.equal(navigate(scene, at('103'), 'ArrowDown').state.focused, '105');
     assert.equal(scene.focusOrder.includes('104'), false);
   });
 
-  it('traverses to a gutter neighbour and reports none when there is not one', () => {
-    // §16f gives the lateral keys one job: leave the SEQUENCE for the gutter
-    // card that explains this rank, and come back. `103` is the fixture's rank
+  it('traverses to a card outside the order and reports none when there is not one', () => {
+    // §16f gives the lateral keys one job: leave the SEQUENCE for the card
+    // that explains this rank, and come back. The outside column stands right of
+    // the order, so right goes out and left comes back. `103` is the fixture's rank
     // 2 and `105` the runner-held slot that serializes with it.
     const scene = graph();
-    assert.deepEqual(navigate(scene, at('103'), 'ArrowLeft').command, {
+    assert.deepEqual(navigate(scene, at('103'), 'ArrowRight').command, {
       kind: 'focus',
       key: '105',
     });
-    assert.deepEqual(navigate(scene, at('105'), 'ArrowRight').command, {
+    assert.deepEqual(navigate(scene, at('105'), 'ArrowLeft').command, {
       kind: 'focus',
       key: '103',
     });
+    assert.deepEqual(navigate(scene, at('103'), 'ArrowLeft').command, { kind: 'none' });
     assert.deepEqual(navigate(scene, at('102'), 'ArrowLeft').command, { kind: 'none' });
   });
 
@@ -88,10 +90,10 @@ describe('navigate', () => {
     // the two projections:
     //
     //   List:  `\u2191\u2193` rows, `\u2192` EXPANDS PROVENANCE, `\u23ce` opens detail, `g` toggles
-    //   Graph: `\u2190\u2192` traverses to gutter neighbours
+    //   Graph: `\u2190\u2192` goes to a card outside the order and back
     //
     // The graph's binding had been applied to both. A lateral move is a graph
-    // idea — it reaches a gutter node — and the list has no gutters, so
+    // idea — it reaches a card beside the order — and the list has one column, so
     // `scene.lateral` is empty for it and `\u2192` did nothing at all. That is why
     // this read as a missing feature rather than as a misrouted key, and why
     // the old test passed while the affordance was absent.

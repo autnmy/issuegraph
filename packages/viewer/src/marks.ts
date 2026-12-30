@@ -130,8 +130,8 @@ export function normalAt(start: Point, end: Point): Point {
  * A normal has two directions and `normalAt` picks one from the order the
  * endpoints happen to be in — which is a fact about traversal, not about the
  * drawing. Measured: for an upward `blocked-by` between two spine cards it
- * points at +x, and both endpoints sit on the cards' LEFT bounds, so every mark
- * offset that way landed INSIDE the card — where the rail, an opaque HTML layer
+ * points the same way whichever side of the cards the line runs on, so a mark
+ * offset that way could land INSIDE the card — where the rail, an opaque HTML layer
  * painted after the canvas, hides it completely. Marks that render and cannot be
  * seen, which is worse than marks that do not render.
  *
@@ -169,8 +169,8 @@ function outwardNormal(geometry: EdgeGeometry): Point {
  * `edgeGeometry` knows, because it resolved the box — an anchor on a box's left
  * bound is cleared by moving further left, and a right one by moving right — and
  * it publishes the side per endpoint precisely because THE TWO CAN DIFFER. An
- * arc between a gutter card and a spine card leaves one box's right face and
- * arrives on the other's left, so one shared direction clears one end and drives
+ * arc between an outside card and a spine card leaves one box's left face and
+ * arrives on the other's right, so one shared direction clears one end and drives
  * the other mark straight into its card.
  *
  * The y component is zero: cards are laid out in columns and every anchor sits
@@ -416,8 +416,8 @@ export function edgeMarkSpecs(
         const aside = theme.metrics['--ig-terminal-width'] + theme.metrics['--ig-stroke'] * 4;
         // EACH END IS CLEARED AGAINST ITS OWN CARD. A single direction for the
         // pair is only right when both anchors sit on the same face, which a
-        // same-column edge satisfies and a gutter-to-spine edge does not — there
-        // one box is left by its right face and the other entered by its left,
+        // same-column edge satisfies and an outside-to-spine edge does not — there
+        // one box is left by its left face and the other entered by its right,
         // so one shared direction drove the second chip into its card.
         //
         // The text anchor follows the same side, or a chip cleared leftward
@@ -491,11 +491,7 @@ export function edgeMarkSpecs(
         // That distinction is the whole fix. A routing channel is the gap the
         // layout leaves BETWEEN columns precisely so an arc has somewhere to go,
         // so a point at the channel's x is clear of every card without anything
-        // needing to know where the cards are. An offset from the curve's
-        // midpoint is not: measured, a long arc crossing between the gutters has
-        // its midpoint over a spine card, so the glyph landed under the opaque
-        // rail — the same invisible-mark failure the endpoint marks had, arrived
-        // at from the one placement that has no endpoint of its own to clear.
+        // needing to know where the cards are.
         //
         // The y is still the curve's, so the mark sits at the line's own height
         // and reads as belonging to it. Only the x is taken from the channel.

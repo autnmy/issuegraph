@@ -76,6 +76,7 @@ import {
   otherFirst,
   listedRowsScene,
   normalizeDocument,
+  readinessLegend,
   renderMarkup,
   provenanceClause,
   recedingOf,
@@ -1167,8 +1168,8 @@ export interface WorkspaceOptions {
   /**
    * How many runs the host works on at once in this repository, for the order
    * head's "2 at a time" (#330): the repository's own limit, else the
-   * account's. `null` or absent when there is no limit at all, and the head
-   * then leaves that part out.
+   * account's. `null` or absent takes the document's own `concurrencyCap`, and
+   * with neither the head leaves that part out.
    */
   readonly runCap?: number | null | undefined;
   /**
@@ -2928,7 +2929,8 @@ function freshnessSpec(freshness: Freshness | undefined, words: WorkspaceWords):
 
 /**
  * The host facts the RAIL is given: everything except the two §17a's header now
- * draws.
+ * draws, and the counts and the cap, which the zone's own head states (#366:
+ * the rail said them twice).
  *
  * THIS IS THE WHOLE MECHANISM OF #135's MOVE, and it is a subtraction rather
  * than a switch. Layer 1 draws a fact when it is given one and omits it when it
@@ -2949,7 +2951,7 @@ function freshnessSpec(freshness: Freshness | undefined, words: WorkspaceWords):
  * premise that said otherwise.
  */
 function railHostFacts(host: NormalizedHostFacts): HostFacts {
-  const { freshness, adoption, ...rest } = host;
+  const { freshness, adoption, counts, concurrencyCap, ...rest } = host;
   return adoption?.note === undefined ? rest : { ...rest, adoption: { note: adoption.note } };
 }
 
@@ -2974,10 +2976,9 @@ function railHostFacts(host: NormalizedHostFacts): HostFacts {
  *   - `Adoption.counts` and the freshness stamp (with its refresh control) are
  *     drawn HERE and nowhere else. §17a draws both, and layer 1's panel header
  *     drew both until this change.
- *   - `OrderCounts` and `concurrencyCap` stay in the RAIL. They are a different
- *     pair from the adoption one — how the order splits, not how much of the
- *     backlog is encoded — and §17a's header does not draw them. The rail is
- *     the order, so the order's own tally belongs to its panel header.
+ *   - The order's count and the cap stay in the RAIL, in the zone's own head
+ *     ({@link orderHeadSpec}, #366): they say how the order splits, not how
+ *     much of the backlog is encoded, and §17a's header does not draw them.
  *   - The running-job NOW row stays in the rail, unchanged.
  *
  * ⚠️ #135's PREMISE WAS WRONG ABOUT THE NOW ROW, and correcting it is what made
@@ -2992,8 +2993,9 @@ function railHostFacts(host: NormalizedHostFacts): HostFacts {
  * `data-ig-condition` — three things §17a's header does not replace — so the
  * all-or-nothing flip could only be made by dropping them. What moves a fact
  * instead is WHICH ZONE IS GIVEN IT: {@link railHostFacts} hands the rail the
- * host facts minus the two this header now draws, and layer 1 then omits them
- * on its own existing "omitted when absent" rule rather than on a new option.
+ * host facts minus those a head of the workspace draws, and layer 1 then omits
+ * them on its own existing "omitted when absent" rule rather than on a new
+ * option.
  *
  * EVERY FACT COMES FROM THE PORT THAT ALREADY CARRIES IT. `ViewerDocument.host`
  * is commented "THE HOST-FACTS PORT", and #127 rejected deriving its numbers in
@@ -4386,10 +4388,6 @@ export function renderWorkspace(
     // `border-right`, so a frame here doubles that seam and the host's outer
     // border on the other edge. See `SceneOptions.frame`.
     frame: false,
-    // §16b's KEY, KEPT IN VIEW while the order scrolls under it. See
-    // `SceneOptions.dockLegend`; `dockRailLegend` in mount.ts moves it clear of
-    // this zone's own footer.
-    dockLegend: true,
     // THE "NOT IN THE ORDER" GROUP ENDS THE ORDER, AND THIS ROOT DOES NOT. The
     // root is the WINDOW, and the zone composes it between two spacers standing
     // in for the rest — so a group drawn inside it sat directly under the
@@ -4550,34 +4548,11 @@ export function renderWorkspace(
   // reader dismissed is `dismissed`, which only the middle width hides. One
   // value for both would hide a selected issue's Inspector at the wide layout.
   const inspectorState = selection.kind === 'none' ? 'empty' : options.inspectorDismissed === true ? 'dismissed' : 'lifted';
-  // WHETHER THE CANVAS DREW A KEY, SO THE SURFACE DRAWS ONE AND NOT TWO. The
-  // rail and the canvas are both viewers, so both draw the grammar legend, and
-  // the workspace showed the same five line styles twice, side by side, at the
-  // same moment. It is the same defect `chrome: false` already answers one line
-  // higher — §16's panel has ONE header — and the answer is the same shape.
-  //
-  // THE CANVAS KEEPS IT AND THE RAIL YIELDS, which is the way round the content
-  // decides: four of the five entries are LINE styles, and the rail draws no
-  // lines at all — it draws badges. The key belongs beside the strokes it is
-  // about. It is also the cheaper zone to spend it in, at one or two wrapped
-  // rows of a wide column rather than four rows of a 390 rail the order needs.
-  //
-  // AN ATTRIBUTE RATHER THAN AN OPTION, because the rail must get the key BACK
-  // in the two states where the canvas has none, and only one of those is
-  // knowable here. The refusal is: above its node budget the canvas draws
-  // capsules and no viewer, so there is no legend in that zone to defer to.
-  // The other is §17k's collapsed canvas, which is a question about the box
-  // this surface was given — the container query is the only party that can
-  // answer it, so the restore is a rule in the sheet rather than a branch here.
-  // Suppressing the markup with an option would put the key out of reach of
-  // both.
-  const canvasLegend = canvas.ladder.tier === 'direct' ? 'drawn' : 'absent';
   // THE TAB IS READ OFF THE VIEW AND THE MODE, never handed in, so the selected
   // tab cannot disagree with what the canvas zone draws. See `narrowTabOf`.
   const tab = narrowTabOf(options.narrowView ?? 'order', options.canvas ?? 'neighbourhood');
   const narrowState =
     ` data-canvas="${canvasOpen ? 'open' : 'strip'}"` +
-    ` data-canvas-legend="${canvasLegend}"` +
     ` data-inspector="${inspectorState}"` +
     ` data-order-panel="${options.orderPanel === true ? 'open' : 'shut'}"` +
     ` data-tab="${tab}"`;
@@ -4807,11 +4782,14 @@ export function renderWorkspace(
         renderMarkup(orderHeadSpec(
           options.words,
           document.order.slots.reduce((sum, slot) => sum + (slot.rank === null ? 0 : slot.members.length), 0),
-          options.runCap ?? null,
+          options.runCap ?? document.host.concurrencyCap ?? null,
         )),
         railSpacer(rail.before, 'before'),
         renderMarkup(markRailRows(railRender.scene.root)),
         railSpacer(rail.after, 'after'),
+        // THE READINESS KEY FOLLOWS THE RANKED ROWS where no graph stands beside
+        // them to carry it (RULES, Graphs). The sheet draws it at those widths.
+        renderMarkup(readinessLegend()),
         // AFTER THE EXTENT, WHERE THE ORDER ENDS. The spacers stand in for the
         // sequence rows outside the window, so the group that follows the order
         // follows them — at every window, not only the last. It is marked like
