@@ -5,10 +5,9 @@
  * source and restore, the keyboard routing, the canvas drag and the store
  * subscription all live there now, in the viewer's `mountViewer` shape. This
  * file used to be that shell, written once for this page; what remains is the
- * chrome that is genuinely the sandbox's — the writes log, the versions line,
- * the theme, canvas and document toggles, the armed dispatch outcome and the
- * reset — and
- * the two ports the mount takes from a host: the store, and the projection of
+ * chrome that is genuinely the sandbox's — the versions line, the theme, state
+ * and document toggles, the armed dispatch outcome and the reset — and the two
+ * ports the mount takes from a host: the store, and the projection of
  * a snapshot onto the viewer's document and the audit's input.
  *
  * ## One listener, for the sandbox's own controls
@@ -16,10 +15,8 @@
  * The mount reads every `data-ig-command` inside the element it was given and
  * nothing outside it. The controls above and beside the workspace publish the
  * same attribute, so one delegated `click` on the sandbox root reads them:
- * the commands the mount's reducer knows (`retry`, `discard`, `dismiss-change`
- * — the writes log's) are handed to it through `handle.dispatch`, and the ones
- * it does not (`theme`, `canvas`, `scenario`, `reset`, and the viewer's own
- * `refresh`) are the sandbox's own.
+ * `theme`, `scenario`, `state`, `reset`, and the few the packages publish for
+ * the host to act on ({@link HOST_COMMANDS_FROM_WORKSPACE}).
  *
  * ## `textContent`, everywhere
  *
@@ -29,7 +26,6 @@
  */
 
 import {
-  CANVAS_MODES,
   type CanvasMode,
   type EncodingRefusal,
   type FirstPassWords,
@@ -39,7 +35,7 @@ import {
   type WorkspaceProjection,
   mountWorkspace,
 } from '@issuegraph/editor';
-import type { EdgeKind, GraphDocument, Store, StoreSnapshot, WriteRecord } from '@issuegraph/store';
+import type { EdgeKind, GraphDocument, Store, StoreSnapshot } from '@issuegraph/store';
 import { type Theme, defaultTheme, extendTheme } from '@issuegraph/viewer';
 
 import { projectDocument } from './document.ts';
@@ -83,28 +79,17 @@ export type ThemeName = (typeof THEMES)[number];
 /**
  * What each toggle SAYS, as distinct from what it is called.
  *
- * THE BUTTONS USED TO PRINT THE ENUM VALUE ITSELF — `default`, `paper`,
- * `neighbourhood`, `tree` — which is an identifier leaking onto the front door.
- * A first-time visitor reads "neighbourhood" and has no way to know it means
- * the relationship map; worse, it is one of the few British spellings on a
- * surface that is otherwise US English, and it is visible precisely because it
- * was never meant to be read.
+ * THE BUTTONS USED TO PRINT THE VALUE ITSELF — `default`, `paper` — which is an
+ * identifier leaking onto the front door.
  *
- * SEPARATE MAPS RATHER THAN A RENAMED VALUE. `CanvasMode` is
- * `@issuegraph/editor`'s published API and `ThemeName` is what `themeCss`
- * resolves; renaming either to fix a label would be a breaking change to a
- * package in service of a word on a page. The label is the host's, which is
- * exactly where the specification already puts the wording.
+ * A SEPARATE MAP RATHER THAN A RENAMED VALUE. `ThemeName` is what `themeCss`
+ * resolves; renaming it to fix a label would change a package in service of a
+ * word on a page. The label is the host's, which is exactly where the
+ * specification already puts the wording.
  */
 export const THEME_LABELS: Readonly<Record<ThemeName, string>> = Object.freeze({
   default: 'Dark',
   paper: 'Light',
-});
-
-/** See `THEME_LABELS`. `neighbourhood` is the editor's value; "Work order" is what it draws. */
-export const CANVAS_LABELS: Readonly<Record<CanvasMode, string>> = Object.freeze({
-  neighbourhood: 'Work order',
-  tree: 'Sub-issues',
 });
 
 /**
@@ -131,24 +116,19 @@ const SUMMARY_STATE: Readonly<Record<DemoStateName, string>> = Object.freeze({
   error: 'load: won\u2019t load',
   stale: 'load: old data',
 });
-const SUMMARY_CANVAS: Readonly<Record<CanvasMode, string>> = Object.freeze({
-  neighbourhood: 'work order',
-  tree: 'sub-issues',
-});
 const SUMMARY_OUTCOME: Readonly<Record<NextOutcome, string | null>> = Object.freeze({
   apply: null,
   reject: 'next save: refused',
   conflict: 'next save: conflict',
 });
 
-/** The shut panel's line, from the four settings in force. */
+/** The shut panel's line, from the three settings in force. */
 export function scenarioSummary(
   scenario: ScenarioName,
   state: DemoStateName,
-  canvas: CanvasMode,
   outcome: NextOutcome,
 ): string {
-  const parts = [SUMMARY_SCENARIO[scenario], SUMMARY_STATE[state], SUMMARY_CANVAS[canvas], SUMMARY_OUTCOME[outcome]];
+  const parts = [SUMMARY_SCENARIO[scenario], SUMMARY_STATE[state], SUMMARY_OUTCOME[outcome]];
   return parts.filter((part): part is string => part !== null).join(' \u00b7 ');
 }
 
@@ -416,7 +396,7 @@ export const WORKSPACE_WORDS: MountWords = {
     'guard-failed': 'Could not check for a loop, so nothing was saved.',
   },
   // §17b's RECOVERY CARDS, worded for someone grooming a backlog. Both of these
-  // states are reachable from the page's own controls: the writes panel arms
+  // states are reachable from the page's own controls: "Simulate next save" arms
   // the next dispatch to reject or to conflict.
   //
   // "RETRY ON LATEST" IS SPELLED OUT, because it is not the same act as a plain
@@ -553,22 +533,6 @@ export function themeFor(name: ThemeName): Theme {
   return name === 'paper' ? PAPER_THEME : defaultTheme;
 }
 
-// ONLY A REFUSED-BEFORE-SENDING WRITE IS THE SANDBOX'S TO LIST. The editor's
-// workspace log owns saving, failed and conflicted writes and draws their one
-// recovery card (the redesign lead's ruling on #296), so listing them here too
-// put a second Retry and Discard on the page for one write.
-const UNSETTLED: ReadonlySet<WriteRecord['state']> = new Set(['invalid']);
-
-const STATE_LABEL: Readonly<Record<WriteRecord['state'], string>> = {
-  pending: 'saving',
-  invalid: 'not saved: the change is not allowed',
-  failed: 'not saved: the tracker refused it',
-  conflict: 'not saved: someone else changed it first',
-};
-
-/** The commands the mount's reducer owns that the writes log publishes outside the mount. */
-const FORWARDED: ReadonlySet<string> = new Set(['retry', 'discard', 'dismiss-change']);
-
 /**
  * Commands published INSIDE the mounted workspace that are the host's to act
  * on. The viewer draws the freshness stamp's refresh control and wires nothing
@@ -584,9 +548,8 @@ export const HOST_COMMANDS_FROM_WORKSPACE: ReadonlySet<string> = new Set([
   // rule above BEFORE it reaches the switch, which is a control that looks
   // wired and silently is not — the exact failure the viewer refuses to draw.
   //
-  // `retry:index`, NOT `retry`. The bare word is already the mount reducer's,
-  // for retrying a WRITE, and it is in `FORWARDED` two lines up: admitting it
-  // here would hand the viewer's index retry to the writes log.
+  // `retry:index`, NOT `retry`. The bare word is the mount reducer's, for
+  // retrying a WRITE.
   'retry:index',
   'review-pick-order',
   'dismiss:adoption',
@@ -606,10 +569,6 @@ function isTheme(value: string | null): value is ThemeName {
   return value === 'default' || value === 'paper';
 }
 
-function isCanvasMode(value: string | null): value is CanvasMode {
-  return value === 'neighbourhood' || value === 'tree';
-}
-
 function isScenario(value: string | null): value is ScenarioName {
   return SCENARIO_NAMES.some((name) => name === value);
 }
@@ -624,7 +583,6 @@ export interface SandboxElements {
   readonly root: HTMLElement;
   /** The element the workspace is mounted into. The mount installs its own stylesheet there. */
   readonly workspace: HTMLElement;
-  readonly writes: HTMLElement;
   readonly versions: HTMLElement;
   readonly outcome: HTMLSelectElement;
 }
@@ -771,35 +729,6 @@ function button(label: string, command: string, attributes: Readonly<Record<stri
   return el('button', { type: 'button', class: 'chrome-button', 'data-ig-command': command, ...attributes }, [label]);
 }
 
-/**
- * A relationship's identity, read back as the sentence it stands for.
- *
- * THE LOG PRINTED THE RAW IDENTITY — `blocked-by|512|488` — which is a storage
- * key, not something a reader can check against the screen. The identity is
- * `@issuegraph/core`'s own three-part form, so it is split rather than looked
- * up; anything that does not parse is printed as it came, never dropped.
- */
-function edgeSentence(edgeId: string): string {
-  const [kind, from, to] = edgeId.split('|');
-  if (kind === undefined || from === undefined || to === undefined || !(kind in KIND_PHRASE)) return edgeId;
-  return `#${decodeURIComponent(from)} ${KIND_PHRASE[kind as EdgeKind]} #${decodeURIComponent(to)}`;
-}
-
-/** One write, as a sentence. Exhaustive over `Proposal['op']`, so a sixth op fails here. */
-function describe(record: WriteRecord): string {
-  const mutation = record.mutation;
-  switch (mutation.op) {
-    case 'create':
-      return `Add: #${mutation.from} ${KIND_PHRASE[mutation.kind]} #${mutation.to}`;
-    case 'delete':
-      return `Delete: ${edgeSentence(mutation.edgeId)}`;
-    case 'retype':
-      return `Change: ${edgeSentence(mutation.edgeId)}, now ${KIND_PHRASE[mutation.nextKind]}`;
-    case 'flip':
-      return `Flip: ${edgeSentence(mutation.edgeId)}`;
-  }
-}
-
 /** Mount the sandbox. `boot` builds a fresh store and source over a scenario, and is called again on reset and on a scenario change. */
 export interface SandboxOptions {
   /** The clock the host facts read. The page passes the real one; a test passes a fixed one. */
@@ -824,7 +753,7 @@ export function mountSandbox(
   boot: (scenario: Scenario, onChange: () => void) => Live,
   options: SandboxOptions = {},
 ): SandboxHandle {
-  const { root, workspace, writes, versions, outcome } = elements;
+  const { root, workspace, versions, outcome } = elements;
   const clock = options.clock ?? ((): Date => new Date());
   const tickMs = options.tickMs ?? CLOCK_TICK_MS;
   // WHEN THE MIRROR WAS LAST READ — the `as of` stamp. Set when the store
@@ -867,50 +796,13 @@ export function mountSandbox(
     });
   };
 
-  const renderWrites = (snapshot: StoreSnapshot): void => {
-    writes.replaceChildren();
-    const unsettled = snapshot.writes.filter((record) => UNSETTLED.has(record.state));
-    // THE ORDER'S STATUS AND THE LAST CHANGE ARE THE WORKSPACE'S NOW, and they
-    // used to be drawn here as well. Supplying `words.change` gave the mount
-    // §17c, so this panel was restating both: two summaries and two
-    // `dismiss-change` buttons for one edit — and this section is
-    // `aria-live="polite"`, so a screen reader heard the result twice.
-    //
-    // #135's rule, one zone over: each host fact is stated in exactly one
-    // place. This log keeps what the workspace does NOT draw — a write refused
-    // before it was sent, with its Discard — and nothing else.
-    if (unsettled.length === 0) return;
-    const list = el('ul', { class: 'writes-list' });
-    for (const record of unsettled) {
-      const row = el('li', { class: 'write', 'data-state': record.state });
-      row.append(
-        el('span', { class: 'write-op' }, [describe(record)]),
-        el('span', { class: 'write-state' }, [STATE_LABEL[record.state]]),
-      );
-      if (record.state === 'invalid') row.append(el('span', { class: 'write-reason' }, [record.reason.message]));
-      if (record.state === 'failed') row.append(el('span', { class: 'write-reason' }, [record.reason]));
-      if (record.state === 'failed' || record.state === 'conflict') {
-        row.append(button(record.state === 'conflict' ? 'Redo on the latest version' : 'Retry', 'retry', { 'data-ig-target': record.mutationId, class: 'chrome-button chrome-inline' }));
-      }
-      if (record.state !== 'pending') {
-        row.append(button('Discard my edit', 'discard', { 'data-ig-target': record.mutationId, class: 'chrome-button chrome-quiet chrome-inline' }));
-      }
-      list.append(row);
-    }
-    writes.append(list);
-  };
-
   const renderChrome = (): void => {
     if (destroyed) return;
-    renderWrites(live.store.getSnapshot());
     outcome.value = live.source.armed();
     document.documentElement.setAttribute('data-theme', theme);
     // The masthead toggles read as pressed for the value in force.
     for (const toggle of root.querySelectorAll<HTMLElement>('[data-chrome="theme"] [data-ig-value]')) {
       toggle.setAttribute('aria-pressed', String(toggle.getAttribute('data-ig-value') === theme));
-    }
-    for (const toggle of root.querySelectorAll<HTMLElement>('[data-chrome="canvas"] [data-ig-value]')) {
-      toggle.setAttribute('aria-pressed', String(toggle.getAttribute('data-ig-value') === canvas()));
     }
     for (const toggle of root.querySelectorAll<HTMLElement>('[data-chrome="scenario"] [data-ig-value]')) {
       toggle.setAttribute('aria-pressed', String(toggle.getAttribute('data-ig-value') === scenario));
@@ -921,7 +813,7 @@ export function mountSandbox(
     // OPTIONAL, like every other chrome hook here: a host page without the
     // scenario panel has nothing to summarise, and the sandbox runs regardless.
     const summary = root.querySelector('[data-chrome="summary"]');
-    if (summary !== null) summary.textContent = scenarioSummary(scenario, panelState, canvas(), live.source.armed());
+    if (summary !== null) summary.textContent = scenarioSummary(scenario, panelState, live.source.armed());
   };
 
   /** Build a fresh store over the current scenario and mount the workspace over it. Called at start, on reset, and when the scenario changes. */
@@ -1030,39 +922,22 @@ export function mountSandbox(
     return { control, inWorkspace: path.indexOf(workspace) > at };
   };
 
-  // A NARROW TAB IS THE MOUNT'S TO REDUCE, and it has by the time the press
-  // reaches this page; the masthead's canvas toggle and summary read the mode
-  // it may have changed.
-  const refreshForNarrowTab = (press: ReturnType<typeof pressOf>): void => {
-    if (press?.inWorkspace === true && press.control.getAttribute('data-ig-command') === 'narrow-tab') schedule();
-  };
-
   const onClick = (event: MouseEvent): void => {
     const press = pressOf(event);
     if (press === null) return;
     const { control, inWorkspace } = press;
     const name = control.getAttribute('data-ig-command') ?? '';
-    refreshForNarrowTab(press);
     // Inside the mounted element the mount owns every command; this listener
     // reads only the chrome around it — and the few commands the packages
     // publish for the HOST to act on (`HOST_COMMANDS_FROM_WORKSPACE`).
     if (inWorkspace && !HOST_COMMANDS_FROM_WORKSPACE.has(name)) return;
     const value = control.getAttribute('data-ig-value');
     if (handle === null) return;
-    if (FORWARDED.has(name)) {
-      handle.dispatch({ kind: 'control', name, target: control.getAttribute('data-ig-target') ?? undefined });
-      return;
-    }
     switch (name) {
       case 'theme':
         if (!isTheme(value)) return;
         theme = value;
         handle.update({ theme: themeFor(theme) });
-        schedule();
-        return;
-      case 'canvas':
-        if (!isCanvasMode(value)) return;
-        handle.update({ canvas: value });
         schedule();
         return;
       case 'scenario':
@@ -1124,14 +999,6 @@ export function mountSandbox(
     }
   };
 
-  // A TAB PRESSED FROM THE KEYBOARD NEVER CLICKS. The mount reduces Enter and
-  // Space on keydown and cancels the key, which suppresses the click, so the
-  // chrome is refreshed from the key too. Any other key on a tab refreshes it
-  // for nothing, which redraws the same chrome.
-  const onKeydown = (event: KeyboardEvent): void => {
-    refreshForNarrowTab(pressOf(event));
-  };
-
   const onChange = (event: Event): void => {
     if (event.target !== outcome || !isOutcome(outcome.value)) return;
     live.source.arm(outcome.value);
@@ -1141,7 +1008,6 @@ export function mountSandbox(
   };
 
   root.addEventListener('click', onClick);
-  root.addEventListener('keydown', onKeydown);
   root.addEventListener('change', onChange);
   // THE CLOCK MOVES WHEN NOTHING ELSE DOES. `update()` re-runs the projection,
   // which reads `now`; cleared in `destroy()`, so a torn-down sandbox draws
@@ -1164,13 +1030,6 @@ export function mountSandbox(
     control.replaceChildren(
       ...THEMES.map((name) =>
         button(THEME_LABELS[name], 'theme', { 'data-ig-value': name, class: 'chrome-button chrome-toggle' }),
-      ),
-    );
-  }
-  for (const control of root.querySelectorAll<HTMLElement>('[data-chrome="canvas"]')) {
-    control.replaceChildren(
-      ...CANVAS_MODES.map((name) =>
-        button(CANVAS_LABELS[name], 'canvas', { 'data-ig-value': name, class: 'chrome-button chrome-toggle' }),
       ),
     );
   }
@@ -1205,7 +1064,6 @@ export function mountSandbox(
       unsubscribe();
       handle?.destroy();
       root.removeEventListener('click', onClick);
-      root.removeEventListener('keydown', onKeydown);
       root.removeEventListener('change', onChange);
     },
   };

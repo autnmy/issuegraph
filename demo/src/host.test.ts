@@ -188,7 +188,7 @@ describe('the refresh control reaches the host', () => {
   it('re-reads the mirror on a click inside the mounted workspace', async () => {
     assert.ok(HOST_COMMANDS_FROM_WORKSPACE.has('refresh'));
     const dom = new JSDOM(
-      '<!doctype html><html><body><main id="sandbox"><section id="workspace"></section><div id="writes"></div><p id="versions"></p><select id="outcome"><option value="apply">apply</option><option value="reject">reject</option><option value="conflict">conflict</option></select><button type="button" data-ig-command="reset">reset</button></main></body></html>',
+      '<!doctype html><html><body><main id="sandbox"><section id="workspace"></section><p id="versions"></p><select id="outcome"><option value="apply">apply</option><option value="reject">reject</option><option value="conflict">conflict</option></select><button type="button" data-ig-command="reset">reset</button></main></body></html>',
     );
     const win = dom.window;
     // The sandbox reads the page globals a browser has — `document` for its
@@ -232,7 +232,6 @@ describe('the refresh control reaches the host', () => {
         {
           root: byId('sandbox', win.HTMLElement),
           workspace: byId('workspace', win.HTMLElement),
-          writes: byId('writes', win.HTMLElement),
           versions: byId('versions', win.HTMLElement),
           outcome: byId('outcome', win.HTMLSelectElement),
         },
@@ -345,7 +344,7 @@ describe('the §16g states are reachable from the sandbox, with their affordance
       assert.ok(HOST_COMMANDS_FROM_WORKSPACE.has(name), `${name} would be dropped before the switch`);
     }
     const dom = new JSDOM(
-      '<!doctype html><html><body><main id="sandbox"><div class="control-row" data-chrome="state"></div><div class="control-row" data-chrome="scenario"></div><section id="workspace"></section><div id="writes"></div><p id="versions"></p><select id="outcome"><option value="apply">apply</option></select></main></body></html>',
+      '<!doctype html><html><body><main id="sandbox"><div class="control-row" data-chrome="state"></div><div class="control-row" data-chrome="scenario"></div><section id="workspace"></section><p id="versions"></p><select id="outcome"><option value="apply">apply</option></select></main></body></html>',
     );
     const win = dom.window;
     const previous = { document: globalThis.document, window: globalThis.window, Element: globalThis.Element };
@@ -376,7 +375,6 @@ describe('the §16g states are reachable from the sandbox, with their affordance
         {
           root: byId('sandbox', win.HTMLElement),
           workspace: byId('workspace', win.HTMLElement),
-          writes: byId('writes', win.HTMLElement),
           versions: byId('versions', win.HTMLElement),
           outcome: byId('outcome', win.HTMLSelectElement),
         },

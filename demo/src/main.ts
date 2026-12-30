@@ -106,7 +106,6 @@ function start(): void {
     {
       root,
       workspace: requireElement('workspace', HTMLElement),
-      writes: requireElement('writes', HTMLElement),
       versions: requireElement('versions', HTMLElement),
       outcome: requireElement('next-outcome', HTMLSelectElement),
     },

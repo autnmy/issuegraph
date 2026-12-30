@@ -12,7 +12,7 @@
  * viewer's own custom properties, which the editor's `mountWorkspace` installs
  * from `themeCss` — the default palette and the paper one — so what this file
  * themes is only the chrome AROUND the workspace: the masthead, the controls
- * and the writes panel — the inspector's chrome is the mount's, styled by the
+ * and the guide — the workspace's own chrome is the mount's, styled by the
  * package's own sheet against the viewer's tokens. The `data-theme` attribute
  * the shell sets on the root selects which block applies, and the two are kept
  * in step with the two viewer themes by eye rather than by machinery, because
@@ -46,12 +46,6 @@
   --edge-duplicate-of: #b037f1;
   --edge-decomposed-from: #e7317a;
 
-  /* Write states */
-  --state-pending: #aeb9c0;
-  --state-failed: #ffaf8e;
-  --state-conflict: #f5c542;
-  --state-invalid: #ffa8ad;
-
   /* Type */
   --font: Geist, ui-sans-serif, system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -68,12 +62,10 @@
   --gap-tight: 6px;
   --gap: 12px;
   --pad: 16px;
-  --pad-panel-y: 10px;
   --pad-button-y: 5px;
   --pad-button-x: 10px;
   --radius: 6px;
   --border-w: 1px;
-  --bar-w: 3px;
   --page-max: 1600px;
   --measure-lede: 70ch;
   --measure-colophon: 72ch;
@@ -104,16 +96,11 @@
   --pulse-ease: cubic-bezier(0.4, 0, 0.6, 1);
   --pulse-dim: 0.5;
 
-  /* THE EDITOR'S ZONE TRACKS, RESTATED SO THE GUIDE CAN LINE UP WITH THEM.
-     The workspace sizes its rail and inspector in characters of the viewer's
-     --ig-char-width (7.8px at the shipped theme): 50 and 42 at or above 1360,
-     which is 17k's wide layout. The guide above it is page chrome, so it cannot
-     read the viewer's token without this sheet depending on a property it does
-     not declare — the numbers are copied here instead, and a drift costs a few
-     pixels of label alignment, never a broken layout. */
-  --zone-char: 7.8px;
-  --rail-chars: 50;
-  --inspector-chars: 42;
+  /* THE EDITOR'S TWO FIXED ZONES, RESTATED SO THE GUIDE SITS OVER THEM. The
+     page cannot read them from the package, so `src/page.test.ts` holds these
+     two lengths, and the width below, to the editor's own stylesheet. */
+  --zone-order: 336px;
+  --zone-inspector: 320px;
   --workspace-height: 72vh;
 }
 
@@ -136,11 +123,6 @@
   --edge-together-with: #0a5b8a;
   --edge-duplicate-of: #6b2e9e;
   --edge-decomposed-from: #a31257;
-
-  --state-pending: #5e5b52;
-  --state-failed: #a32020;
-  --state-conflict: #7a5a00;
-  --state-invalid: #6b2e9e;
 }
 
 /* --- page --- */
@@ -374,7 +356,7 @@ select {
   color: var(--accent);
 }
 
-/* --- buttons (the saves log's retry and discard) --- */
+/* --- buttons --- */
 
 .chrome-button {
   font: inherit;
@@ -402,75 +384,15 @@ select {
   border-color: var(--danger);
 }
 
-.chrome-inline {
-  margin-left: var(--gap-tight);
-}
-
-/* --- writes in flight --- */
-
-.writes:empty {
-  display: none;
-}
-
-.writes {
-  margin-bottom: var(--gap);
-  padding: var(--pad-panel-y) var(--pad);
-  background: var(--canvas-2);
-  border: var(--border-w) solid var(--border);
-  border-radius: var(--radius);
-}
-
-.writes-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-tight);
-}
-
-.write {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--gap-tight);
-  padding-left: var(--gap-tight);
-  border-left: var(--bar-w) solid var(--state-pending);
-  font-size: var(--size-small);
-}
-
-.write[data-state='failed'] {
-  border-left-color: var(--state-failed);
-}
-
-.write[data-state='conflict'] {
-  border-left-color: var(--state-conflict);
-}
-
-.write[data-state='invalid'] {
-  border-left-color: var(--state-invalid);
-}
-
-.write-op {
-  font-family: var(--mono);
-  color: var(--fg);
-}
-
-.write-state {
-  color: var(--fg-3);
-}
-
-.write-reason {
-  color: var(--fg-2);
-}
-
 /* --- the guide and the workspace --- */
 
 /* ONE LABEL PER ZONE, OVER THE ZONE IT NAMES. The workspace is self-evident once
-   you know its three parts and opaque before then. Below the editor's wide
-   layout the zones rearrange — the details panel lifts over the middle, then
-   the middle folds to a strip — so the labels simply wrap as a row there; above
-   it they take the same tracks the zones do and sit over their own column. */
+   you know its three parts and opaque before then. Where the editor has no room
+   for all three zones it folds one away, so the labels simply wrap as a row
+   there; from the width where all three fit they take the same tracks the zones
+   do and sit over their own column. That width is the editor's 1138 plus the
+   frame's edge at each side, which this container holds and the editor's does
+   not. */
 .stage {
   container-name: stage;
   container-type: inline-size;
@@ -511,13 +433,10 @@ select {
   font-weight: var(--weight-strong);
 }
 
-@container stage (width >= 1360px) {
+@container stage (width >= 1140px) {
   .guide {
     display: grid;
-    grid-template-columns:
-      calc(var(--zone-char) * var(--rail-chars))
-      1fr
-      calc(var(--zone-char) * var(--inspector-chars));
+    grid-template-columns: var(--zone-order) 1fr var(--zone-inspector);
     gap: 0;
     padding: 0 var(--border-w);
   }
