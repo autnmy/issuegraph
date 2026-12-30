@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { edgeIdentity } from '@issuegraph/core';
 
 import type { ViewerDocument } from '../document.ts';
+import type { LegendSwitch } from '../parts.ts';
 import { renderViewer } from '../render.ts';
 import { fixtureDocument } from '../testing/fixtures.ts';
 import { defaultTheme } from '../theme.ts';
@@ -206,6 +207,19 @@ describe('a graph card is 200 by 56 with two lines (#373)', () => {
   });
 });
 
+/** What the graph says when it draws no card and no line, each true of one state only. */
+const EMPTY_WORDS = {
+  turnedOff: 'Every kind of relationship is turned off. Turn one on below to see its lines.',
+  noRelationships: 'No relationships yet, so there is nothing to draw.',
+  noOrder: 'Nothing is in the order yet, so there is nothing to draw.',
+  isolated: 'has no relationships, so it is not drawn',
+} as const;
+
+/** The empty words a graph says, by name. */
+function emptyWordsOf(markup: string): readonly string[] {
+  return Object.entries(EMPTY_WORDS).flatMap(([name, words]) => (markup.includes(words) ? [name] : []));
+}
+
 describe('the key stands at the foot of the graph and names only what the graph draws (#373)', () => {
   it('names the drawn kinds and no other, with the four readiness marks', () => {
     assert.deepEqual(keyOf(graph(ordered)), ['is blocked by', ...READINESS]);
@@ -227,7 +241,7 @@ describe('the key stands at the foot of the graph and names only what the graph 
     }
   });
 
-  it('keeps the switch when every kind is switched off, so a reader can switch one on again', () => {
+  it('keeps the switch when every kind is switched off, and says so where no card is left (#378)', () => {
     const legendSwitch = {
       kind: 'switch' as const,
       label: 'kinds to draw',
@@ -238,14 +252,33 @@ describe('the key stands at the foot of the graph and names only what the graph 
     // The picked issue in the order, outside it, and parked: the last two leave the canvas with no card at all.
     const alone = { issues: [issue('80')], edges: [], cycles: [] };
     const parked = { rank: null, lead: '80', members: ['80'], ready: false, holds: [{ family: 'tracker', reason: 'parked', label: 'Parked' }] } as const;
-    const cases: readonly (readonly [string, ViewerDocument])[] = [
-      ['in the order', ordered],
-      ['outside the order', { ...alone, order: { slots: [], excluded: [] } }],
-      ['parked', { ...alone, order: { slots: [parked], excluded: [] } }],
+    // With the switch, and without it: only then may the graph say that there are no relationships.
+    const cases: readonly (readonly [string, ViewerDocument, readonly string[], readonly string[]])[] = [
+      ['in the order', ordered, [], []],
+      ['outside the order', { ...alone, order: { slots: [], excluded: [] } }, ['turnedOff'], ['noRelationships', 'isolated']],
+      ['parked', { ...alone, order: { slots: [parked], excluded: [] } }, ['turnedOff'], ['noOrder']],
     ];
-    for (const [name, input] of cases) {
-      assert.match(graph(input, { legendSwitch }), /<div class="ig-legend" data-switch="true"/, name);
-      assert.doesNotMatch(graph(input, { legendSwitch, compact: true }), /class="ig-legend"/, `${name}, in a column`);
+    for (const [name, input, switched, plain] of cases) {
+      const markup = graph(input, { legendSwitch });
+      assert.match(markup, /<div class="ig-legend" data-switch="true"/, name);
+      assert.deepEqual(emptyWordsOf(markup), switched, name);
+      assert.deepEqual(emptyWordsOf(graph(input)), plain, `${name}, with no switch`);
+      const column = graph(input, { legendSwitch, compact: true });
+      assert.doesNotMatch(column, /class="ig-legend"/, `${name}, in a column`);
+      assert.equal(emptyWordsOf(column).includes('turnedOff'), false, `${name}: a column has no switch to point at`);
     }
+  });
+
+  it('says every kind is turned off only when each kind that can be is (#378)', () => {
+    const empty: ViewerDocument = { issues: [issue('80')], edges: [], cycles: [], order: { slots: [], excluded: [] } };
+    const blocked = { field: 'blocked-by', count: 1 } as const;
+    const together = { field: 'together-with', count: 1, on: true, switchable: false } as const;
+    const said = (kinds: Extract<LegendSwitch, { kind: 'switch' }>['kinds']): boolean =>
+      emptyWordsOf(
+        graph(empty, { legendSwitch: { kind: 'switch', label: 'kinds to draw', command: 'legend-kind', drawn: '', kinds } }),
+      ).includes('turnedOff');
+    assert.equal(said([{ ...blocked, on: false, switchable: true }, together]), true, 'a kind with no switch counted as one to turn off');
+    assert.equal(said([{ ...blocked, on: true, switchable: true }]), false, 'a kind is on');
+    assert.equal(said([together]), false, 'there is no switch to turn on');
   });
 });
