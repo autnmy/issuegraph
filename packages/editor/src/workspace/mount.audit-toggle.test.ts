@@ -855,7 +855,7 @@ test('auditToggle: rail rows keep data-ig-audit and the panel still opens while 
 });
 
 // "Without the option, the mount's output is byte-for-byte what it is today."
-// The markup in the golden is what 0.49.0 drew, less the order list's key, which 0.51.0 took out (#373). The stylesheet digest is this release's sheet, because the
+// The markup in the golden is what 0.49.0 drew, but for the key, which 0.51.0 draws with its readiness marks after the ranked rows and at the graph's foot (#373). The stylesheet digest is this release's sheet, because the
 // mount installs the first-pass sheet into every mount and that sheet gained the title row and key label rules.
 type AuditToggleGoldenKey = 'findings-shut' | 'panel-open' | 'no-findings';
 

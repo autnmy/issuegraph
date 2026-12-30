@@ -47,6 +47,11 @@ export interface Scene {
    */
   readonly footer: ElementSpec | null;
   /**
+   * The graph's legend when the host asked for it DETACHED from `root`, and
+   * `null` otherwise. See `SceneOptions.detachLegend`.
+   */
+  readonly legend: ElementSpec | null;
+  /**
    * Every key the vertical keys walk, in the order they walk them. For the
    * spine that is RANK ORDER — never the order boxes happen to sit in.
    */

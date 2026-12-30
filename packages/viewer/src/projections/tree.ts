@@ -293,6 +293,7 @@ export function treeScene(document: NormalizedDocument, options: SceneOptions = 
     // virtualizes, so `detachFooter` has no footer here to move. See
     // `SceneOptions.detachFooter`.
     footer: null,
+    legend: null,
     focusOrder,
     navigable: focusOrder,
     lateral,

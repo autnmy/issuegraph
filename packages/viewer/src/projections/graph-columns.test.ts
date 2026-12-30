@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { edgeIdentity } from '@issuegraph/core';
 
 import type { ViewerDocument } from '../document.ts';
+import { renderMarkup } from '../element.ts';
 import { renderViewer } from '../render.ts';
 import { fixtureDocument } from '../testing/fixtures.ts';
 import { defaultTheme } from '../theme.ts';
@@ -56,7 +57,7 @@ function lineOf(markup: string, identity: string): { readonly start: { x: number
 
 /** The words of the key, in its order, or null when there is no key. */
 function keyOf(markup: string): readonly string[] | null {
-  const key = /<fieldset class="ig-legend"[^>]*>([\s\S]*?)<\/fieldset>/.exec(markup)?.[1];
+  const key = /<(fieldset|div) class="ig-legend"[^>]*>([\s\S]*?)<\/\1>/.exec(markup)?.[2];
   return key === undefined ? null : [...key.matchAll(/<span>([^<]+)<\/span>/g)].map((match) => match[1] ?? '');
 }
 
@@ -214,17 +215,27 @@ describe('the key stands at the foot of the graph and names only what the graph 
     assert.deepEqual(keyOf(graph(withOutside, { selected: '2' })), ['is blocked by', ...READINESS]);
   });
 
-  it('draws no key when the graph draws no line', () => {
-    assert.equal(keyOf(graph({ ...ordered, edges: [] })), null, 'an order with no relationship');
-    assert.equal(keyOf(graph(ordered, { compact: true })), null, 'the preview in a column draws no line');
+  it('keeps the four readiness marks, and them alone, when the graph draws no line', () => {
+    assert.deepEqual(keyOf(graph({ ...ordered, edges: [] })), READINESS, 'an order with no relationship');
+    assert.deepEqual(keyOf(graph(ordered, { compact: true })), READINESS, 'the preview in a column draws no line');
   });
 
   it('draws no key in the list or the tree, which draw no line', () => {
     for (const projection of ['linear', 'tree'] as const) {
-      const { markup } = renderViewer(fixtureDocument, { projection, dockLegend: true });
+      const { markup, scene } = renderViewer(fixtureDocument, { projection, detachLegend: true });
       assert.equal(markup.includes('ig-legend'), false, `${projection} draws a key`);
-      assert.equal(markup.includes('data-legend='), false, `${projection} docks a key it does not draw`);
+      assert.equal(scene.legend, null, `${projection} hands out a key it does not draw`);
     }
+  });
+
+  it('hands the key to a container that asks for it, and draws it in the root for every other', () => {
+    const inline = renderViewer(ordered, { projection: 'graph' });
+    const detached = renderViewer(ordered, { projection: 'graph', detachLegend: true });
+    assert.equal(inline.scene.legend, null);
+    assert.ok(detached.scene.legend !== null, 'no key was handed out');
+    const key = renderMarkup(detached.scene.legend);
+    assert.deepEqual(keyOf(key), ['is blocked by', ...READINESS]);
+    assert.equal(inline.markup.replace(key, ''), detached.markup, 'more than the key left the root');
   });
 
   it('keeps the switch when every kind is switched off, so a reader can switch one on again', () => {
@@ -245,7 +256,7 @@ describe('the key stands at the foot of the graph and names only what the graph 
     ];
     for (const [name, input] of cases) {
       assert.match(graph(input, { legendSwitch }), /<div class="ig-legend" data-switch="true"/, name);
-      assert.doesNotMatch(graph(input, { legendSwitch, compact: true }), /class="ig-legend"/, `${name}, in a column`);
+      assert.deepEqual(keyOf(graph(input, { legendSwitch, compact: true })), READINESS, `${name}, in a column`);
     }
   });
 });

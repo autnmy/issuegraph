@@ -76,6 +76,7 @@ import {
   otherFirst,
   listedRowsScene,
   normalizeDocument,
+  readinessLegend,
   renderMarkup,
   provenanceClause,
   recedingOf,
@@ -4786,6 +4787,9 @@ export function renderWorkspace(
         railSpacer(rail.before, 'before'),
         renderMarkup(markRailRows(railRender.scene.root)),
         railSpacer(rail.after, 'after'),
+        // THE READINESS KEY FOLLOWS THE RANKED ROWS where no graph stands beside
+        // them to carry it (RULES, Graphs). The sheet draws it at those widths.
+        renderMarkup(readinessLegend()),
         // AFTER THE EXTENT, WHERE THE ORDER ENDS. The spacers stand in for the
         // sequence rows outside the window, so the group that follows the order
         // follows them — at every window, not only the last. It is marked like

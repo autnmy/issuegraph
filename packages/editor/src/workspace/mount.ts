@@ -58,6 +58,8 @@ import {
   listedRowsScene,
   navigate,
   normalizeDocument,
+  readinessLegend,
+  renderMarkup,
   renderViewer,
   resolveTheme,
   sameSelection,
@@ -1515,7 +1517,7 @@ export function mountWorkspace(element: HTMLElement, options: MountWorkspaceOpti
     const { around, legendSwitch } = canvasDrawing(drawn.viewer, state.selection, state.switchedKinds, current.words);
     const ladder = scaleLadder(drawn.viewer, state.scale, around);
     return ladder.tier === 'direct'
-      ? renderViewer(ladder.canvas, { projection: 'graph', theme: theme(), chrome: false, frame: false, dockLegend: true, legendSwitch }).scene
+      ? renderViewer(ladder.canvas, { projection: 'graph', theme: theme(), chrome: false, frame: false, detachLegend: true, legendSwitch }).scene
       : null;
   };
 
@@ -1982,6 +1984,8 @@ export function mountWorkspace(element: HTMLElement, options: MountWorkspaceOpti
         // says. Removing the caption cannot empty it, because the middle zone's
         // switch leads every row and is the way back to the neighbourhood.
         if (isolated !== null) canvas.append(isolated);
+        // THE ORDER'S DOTS KEEP THEIR KEY beside the tree, which draws no line.
+        canvas.insertAdjacentHTML('beforeend', renderMarkup(readinessLegend()));
         if (toolbar !== null) canvas.prepend(toolbar);
         const states = new Map(
           overlaysFor(viewer.edges, writeStates, selectedEdgeId(state.selection)).map((edge) => [edge.id, overlayFor(edge).attribute]),

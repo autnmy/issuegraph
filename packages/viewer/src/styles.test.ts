@@ -1445,11 +1445,8 @@ describe('the tag, the rank, the unit count and the legend, as the export draws 
     );
   });
 
-  it('draws the legend bar on no ground of its own, and a docked one on the root ground', () => {
+  it('draws the legend bar on no ground of its own', () => {
     assert.equal(declaredOn(viewerStylesheet, '.ig-legend', 'background', ['.ig-viewer']), undefined, 'the legend bar still paints a ground');
-    // DOCKED, IT IS STICKY OVER ROWS THAT SCROLL BENEATH IT, so it takes the
-    // root's ground rather than letting them show through.
-    assert.equal(declaredOn(viewerStylesheet, '.ig-legend', 'background', [".ig-viewer[data-legend='docked']"])?.value, 'var(--ig-bg)');
   });
 });
 
@@ -1483,6 +1480,14 @@ describe('the legend, the held row, the footer group and issue numbers, as the e
         `a held row's ${target} takes a colour of its own`,
       );
     }
+  });
+
+  it('keeps each readiness label whole and its dot round, and wraps between labels (Design, note 96)', () => {
+    const inside = ['.ig-legend', '.ig-legend-keys', '.ig-legend-item'];
+    assert.equal(declaredOn(viewerStylesheet, '.ig-legend-keys', 'flex-wrap', ['.ig-legend'])?.value, 'wrap');
+    assert.equal(declaredOn(viewerStylesheet, '.ig-legend-item', 'white-space', inside.slice(0, 2))?.value, 'nowrap');
+    assert.equal(declaredOn(viewerStylesheet, '.ig-station', 'flex', inside)?.value, 'none');
+    assert.equal(declaredOn(viewerStylesheet, '.ig-station', 'box-sizing', inside)?.value, 'border-box', 'a dot outside a viewer');
   });
 
   it('draws all four readiness keys at the export\u2019s eight (q303)', () => {

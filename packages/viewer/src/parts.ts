@@ -1231,6 +1231,9 @@ export function heldReason(document: NormalizedDocument, key: string): string | 
 /** The legend's accessible name, the word its caption carried (#288). */
 const LEGEND_NAME = 'Relationships';
 
+/** The readiness key's accessible name, inside the legend and on its own. */
+const READINESS_NAME = 'Readiness';
+
 /**
  * The legend: a footer bar under the drawing it explains.
  *
@@ -1242,20 +1245,21 @@ const LEGEND_NAME = 'Relationships';
  * dash array the canvas uses, taken from `vocabulary.ts` rather than restated,
  * and the terminal is the marker that edge actually ends in.
  *
- * ONLY THE KINDS THE GRAPH DRAWS, AND NONE WHEN IT DRAWS NO LINE (#373; RULES:
- * "The graph's foot holds a legend of the kinds it draws"). A key to lines that
- * are not there explained nothing, and in the order list it covered rows.
+ * ONLY THE KINDS THE GRAPH DRAWS (#373; RULES: "It holds a legend of the kinds
+ * the graph draws, with their words, then the readiness key at the right"). A
+ * key to lines that are not there explained nothing, and in the order list it
+ * covered rows.
  *
- * THE READINESS KEY RIDES ALONG. The station fill is the parallelism channel —
- * filled, hollow, dashed — and it is the one part of the grammar the edge table
- * cannot explain, so §16b keys it at the far end of the same bar.
+ * THE READINESS KEY IS ALWAYS THERE. The station fill is the one part of the
+ * grammar the edge table cannot explain, and the order beside the graph draws
+ * it on every row, whether or not the graph draws a line.
  *
  * A SWITCH IS DRAWN WHATEVER IT LEAVES ON: with every kind off no line draws,
  * and the switch is the only way to have one again.
  */
-export function legend(drawn: ReadonlySet<EdgeField>, switcher?: LegendSwitch): ElementSpec | null {
+export function legend(drawn: ReadonlySet<EdgeField>, switcher?: LegendSwitch): ElementSpec {
   if (switcher !== undefined) return denseLegend(switcher);
-  if (drawn.size === 0) return null;
+  if (drawn.size === 0) return readinessLegend();
   // NAMED, NOT CAPTIONED (#288). The export carries the bar's name as an
   // aria-label and draws no caption: content.md rules out the small uppercase
   // label above a group. The accessible name is the word the caption carried.
@@ -1274,11 +1278,23 @@ export function legend(drawn: ReadonlySet<EdgeField>, switcher?: LegendSwitch): 
         ...glyphAndLabel(treatment.glyph, treatment.label),
       ]);
     }),
-    element('span', { class: 'ig-legend-keys' }, [
-      ...STATION_KEYS.map(([fill, label]) =>
-        element('span', { class: 'ig-legend-item' }, [station(fill), element('span', {}, [label])]),
-      ),
-    ]),
+    readinessKey(),
+  ]);
+}
+
+/**
+ * The legend with no kind in it: the readiness key alone, for a foot whose graph
+ * draws no line and for an order drawn with no graph beside it.
+ */
+export function readinessLegend(): ElementSpec {
+  return element('div', { class: 'ig-legend' }, [readinessKey()]);
+}
+
+function readinessKey(): ElementSpec {
+  return element('span', { class: 'ig-legend-keys', role: 'group', 'aria-label': READINESS_NAME }, [
+    ...STATION_KEYS.map(([fill, label]) =>
+      element('span', { class: 'ig-legend-item' }, [station(fill), element('span', {}, [label])]),
+    ),
   ]);
 }
 
@@ -1363,8 +1379,8 @@ function denseLegend(switcher: LegendSwitch): ElementSpec {
  * `.ig-lgpl`: as tall and as inset as a switch, its words in full ink like a
  * kind switched on, its count muted.
  *
- * NO READINESS KEY, as the board draws it: the bar is a control for the lines
- * at that density, and the stations are the static key's to explain.
+ * The readiness key ends it on a row of its own: the order beside it draws its
+ * dots at every density.
  */
 function legendSwitch(switcher: Extract<LegendSwitch, { kind: 'switch' }>): ElementSpec {
   return element('div', { class: 'ig-legend', 'data-switch': 'true', role: 'group', 'aria-label': switcher.label }, [
@@ -1387,6 +1403,7 @@ function legendSwitch(switcher: Extract<LegendSwitch, { kind: 'switch' }>): Elem
         : element('span', { class: 'ig-legend-switch', 'data-drawn': drawn }, parts);
     }),
     element('span', { class: 'ig-legend-drawn' }, [switcher.drawn]),
+    readinessKey(),
   ]);
 }
 
@@ -1410,13 +1427,13 @@ function countedKind(kind: LegendCount): readonly SpecChild[] {
 /**
  * The plain legend past 8 when there is nothing to choose: each kind the
  * selection holds with its swatch, words and count, in the static key's muted
- * entries, and no readiness key, as the board draws it.
+ * entries, and then the readiness key.
  */
 function legendCounts(kinds: readonly LegendCount[]): ElementSpec {
   return element(
     'fieldset',
     { class: 'ig-legend', 'aria-label': LEGEND_NAME },
-    kinds.map((kind) => element('span', { class: 'ig-legend-item' }, countedKind(kind))),
+    [...kinds.map((kind) => element('span', { class: 'ig-legend-item' }, countedKind(kind))), readinessKey()],
   );
 }
 

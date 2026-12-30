@@ -40,6 +40,7 @@ import {
   element,
   issueNumber,
   normalizeDocument,
+  readinessLegend,
   renderMarkup,
   renderViewer,
   resolveTheme,
@@ -574,10 +575,8 @@ export function renderScaleLadder(
           // canvas toolbar carries `border-bottom`, and a second edge one
           // pixel away reads as a doubled hairline. See `SceneOptions.frame`.
           frame: false,
-          // §16b's KEY, KEPT IN VIEW. It explains every line and station on this
-          // zone, and below a scroll it was the one thing a reader had to leave the
-          // reading to reach. See `SceneOptions.dockLegend`.
-          dockLegend: true,
+          // THE FOOT IS THIS SURFACE'S LAST PART, under the chrome below.
+          detachLegend: true,
           edgeMarks: edgeMarkRequests(requestedOverlays),
           legendSwitch: options.legendSwitch,
         })
@@ -627,13 +626,18 @@ export function renderScaleLadder(
     isolatedSpec(ladder.isolated, options.isolatedChip ?? true, options.isolatedListId),
   ]);
 
+  // THE FOOT ENDS THE SURFACE WHATEVER IT DREW (RULES, Graphs: "With no line
+  // drawn the kinds go and the readiness key stays, since the order's dots need
+  // it"). The groups and the list draw no line.
+  const foot = canvas?.scene.legend ?? readinessLegend();
+
   return {
     ladder,
     // SIBLINGS RATHER THAN A HAND-BUILT WRAPPER. Every byte here comes from
     // `renderMarkup`, so no attribute value in this package is ever
     // concatenated into markup by hand — which is the escaping surface a
     // second, hand-rolled renderer would have introduced.
-    markup: `${overlaid === null ? (canvas?.markup ?? '') : renderMarkup(overlaid.scene.root)}${renderMarkup(chrome)}`,
+    markup: `${overlaid === null ? (canvas?.markup ?? '') : renderMarkup(overlaid.scene.root)}${renderMarkup(chrome)}${renderMarkup(foot)}`,
     // THE OVERLAY'S OWN SHEET TRAVELS WITH THE MARKUP THAT NEEDS IT. The halo
     // is a class this package styles, so a canvas that can draw one and a
     // stylesheet a caller has to remember separately is a mark that renders
