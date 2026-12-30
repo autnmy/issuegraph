@@ -209,7 +209,7 @@ describe('a graph card is 200 by 56 with two lines (#373)', () => {
 
 /** What the graph says when it draws no card and no line, each true of one state only. */
 const EMPTY_WORDS = {
-  turnedOff: 'Every kind of relationship is turned off. Turn one on below to see its lines.',
+  turnedOff: 'All lines are turned off. Turn on a kind below to see its lines.',
   noRelationships: 'No relationships yet, so there is nothing to draw.',
   noOrder: 'Nothing is in the order yet, so there is nothing to draw.',
   isolated: 'has no relationships, so it is not drawn',
@@ -269,7 +269,22 @@ describe('the key stands at the foot of the graph and names only what the graph 
     }
   });
 
-  it('says every kind is turned off only when each kind that can be is (#378)', () => {
+  it('says so under a host’s notice too, which does not explain it (#378)', () => {
+    const condition = { kind: 'error', headline: 'The last read failed', assurance: 'The order is the last one read' } as const;
+    const input: ViewerDocument = {
+      issues: [issue('80')],
+      edges: [],
+      cycles: [],
+      order: { slots: [], excluded: [] },
+      host: { condition },
+    };
+    const kinds = [{ field: 'blocked-by', count: 1, on: false, switchable: true }] as const;
+    const legendSwitch = { kind: 'switch', label: 'kinds to draw', command: 'legend-kind', drawn: '', kinds } as const;
+    assert.deepEqual(emptyWordsOf(graph(input, { legendSwitch })), ['turnedOff']);
+    assert.equal(emptyWordsOf(graph(input)).includes('noRelationships'), false, 'the notice is the one cause with no switch');
+  });
+
+  it('says all lines are turned off only when each kind that can be is (#378)', () => {
     const empty: ViewerDocument = { issues: [issue('80')], edges: [], cycles: [], order: { slots: [], excluded: [] } };
     const blocked = { field: 'blocked-by', count: 1 } as const;
     const together = { field: 'together-with', count: 1, on: true, switchable: false } as const;

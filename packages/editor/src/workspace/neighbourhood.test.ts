@@ -258,7 +258,7 @@ describe('the canvas around a selection', () => {
       renderWorkspace(outside, { words: WORKSPACE_WORDS, selection: ISSUE, switchedKinds: ['blocked-by'] }).markup,
     );
     assert.ok(canvas.includes(WORKSPACE_WORDS.relationshipsDrawn(0, 17)), 'a kind is still on');
-    assert.match(canvas, /<p class="ig-empty">Every kind of relationship is turned off\. Turn one on below to see its lines\.<\/p>/);
+    assert.match(canvas, /<p class="ig-empty">All lines are turned off\. Turn on a kind below to see its lines\.<\/p>/);
     assert.doesNotMatch(canvas, /No relationships yet|has no relationships/);
     assert.match(canvas, /aria-pressed="false" data-ig-command="legend-kind" data-ig-value="blocked-by"/);
   });
