@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { edgeIdentity } from '@issuegraph/core';
+
+import type { ViewerDocument } from '../document.ts';
+import { renderViewer } from '../render.ts';
+import { fixtureDocument } from '../testing/fixtures.ts';
+import { defaultTheme } from '../theme.ts';
+
+/**
+ * Where the graph draws its columns, its cards and its key, read off the
+ * markup a page gets and nothing else (issuegraph #373).
+ */
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+type RenderOptions = Parameters<typeof renderViewer>[1];
+
+const graph = (input: ViewerDocument, options: RenderOptions = {}): string =>
+  renderViewer(input, { projection: 'graph', ...options }).markup;
+
+/** Every card's box, by key, from the coordinates its row carries. */
+function cardsOf(markup: string): ReadonlyMap<string, Box> {
+  const rows = markup.matchAll(
+    /<li class="ig-rail-row" data-ig-key="([^"]+)"[^>]*--ig-row-x:([\d.]+)px;--ig-row-y:([\d.]+)px;--ig-row-w:([\d.]+)px;--ig-row-h:([\d.]+)px/g,
+  );
+  return new Map(
+    [...rows].map((row) => [
+      row[1] ?? '',
+      { x: Number(row[2]), y: Number(row[3]), width: Number(row[4]), height: Number(row[5]) },
+    ]),
+  );
+}
+
+function card(markup: string, key: string): Box {
+  return cardsOf(markup).get(key) ?? assert.fail(`${key} has no card`);
+}
+
+const stageWidth = (markup: string): number => Number(/--ig-stage-w:(\d+)px/.exec(markup)?.[1] ?? Number.NaN);
+
+/** The first and the last point of one relationship's line. */
+function lineOf(markup: string, identity: string): { readonly start: { x: number; y: number }; readonly end: { x: number; y: number } } {
+  const tag = [...markup.matchAll(/<path class="ig-edge"[^>]*>/g)].map(([found]) => found).find((found) => found.includes(`data-ig-group="${identity}"`));
+  assert.ok(tag !== undefined, `no line for ${identity}`);
+  const numbers = (/ d="([^"]*)"/.exec(tag)?.[1] ?? '').match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+  const [x1 = Number.NaN, y1 = Number.NaN] = numbers;
+  const [x2 = Number.NaN, y2 = Number.NaN] = numbers.slice(-2);
+  return { start: { x: x1, y: y1 }, end: { x: x2, y: y2 } };
+}
+
+/** The words of the key, in its order, or null when there is no key. */
+function keyOf(markup: string): readonly string[] | null {
+  const key = /<fieldset class="ig-legend"[^>]*>([\s\S]*?)<\/fieldset>/.exec(markup)?.[1];
+  return key === undefined ? null : [...key.matchAll(/<span>([^<]+)<\/span>/g)].map((match) => match[1] ?? '');
+}
+
+const READINESS = ['Ready now', 'Ready after its blockers', 'Held', 'Being worked'];
+
+const issue = (key: string, title = `Issue ${key}`) => ({ key, title, open: true, priority: 2 as const });
+const slot = (rank: number, key: string) => ({ rank, lead: key, members: [key], ready: true, holds: [] });
+
+/** Two issues in the order, the first of them blocking the second, and nothing outside. */
+const ordered: ViewerDocument = {
+  issues: [issue('1'), issue('2')],
+  edges: [{ field: 'blocked-by', from: '2', to: '1' }],
+  order: { slots: [slot(1, '1'), slot(2, '2')], excluded: [] },
+  cycles: [],
+};
+
+/** The same order with an open blocker, a duplicate and a parked issue outside it. */
+const withOutside: ViewerDocument = {
+  issues: [...ordered.issues, issue('80'), issue('81'), issue('82')],
+  edges: [
+    ...ordered.edges,
+    { field: 'blocked-by', from: '2', to: '80' },
+    { field: 'duplicate-of', from: '81', to: '1' },
+    { field: 'blocked-by', from: '1', to: '82' },
+  ],
+  order: {
+    slots: [
+      ...ordered.order.slots,
+      { rank: null, lead: '82', members: ['82'], ready: false, holds: [{ family: 'tracker', reason: 'parked', label: 'Parked' }] },
+    ],
+    excluded: [{ key: '81', canonical: '1', reason: 'duplicate-of' }],
+  },
+  cycles: [],
+};
+
+describe('the order stands at the left edge of the graph, and one column holds what is outside it (#373)', () => {
+  it('starts the order at the left edge, whatever stands outside it', () => {
+    const { metrics } = defaultTheme;
+    // The focus ring's room, the station and its gap: nothing else is left of a card.
+    const left =
+      metrics['--ig-space-tight'] + metrics['--ig-focus-ring'] + metrics['--ig-station-box'] + metrics['--ig-space'];
+    for (const [name, input] of [['no outside issue', ordered], ['outside issues', withOutside]] as const) {
+      const markup = graph(input);
+      assert.equal(card(markup, '1').x, left, `${name}: the order is not at the left edge`);
+      assert.equal(card(markup, '2').x, left, `${name}: the order is not one column`);
+    }
+  });
+
+  it('keeps no room for an outside column that is empty', () => {
+    const outside = card(graph(withOutside), '80');
+    assert.equal(stageWidth(graph(withOutside)) - stageWidth(graph(ordered)), outside.width);
+  });
+
+  it('sets every outside issue in one column, 48 right of the order, with no card over another', () => {
+    const markup = graph(withOutside);
+    const boxes = cardsOf(markup);
+    const inOrder = card(markup, '1');
+    const outside = ['80', '81', '82'].map((key) => card(markup, key));
+    for (const box of outside) assert.equal(box.x, inOrder.x + inOrder.width + 48);
+    assert.equal(boxes.size, 5);
+    const down = [...outside].sort((a, b) => a.y - b.y);
+    down.slice(1).forEach((box, index) => {
+      const above = down[index];
+      assert.ok(above !== undefined && box.y >= above.y + above.height, 'two outside cards overlap');
+    });
+  });
+
+  it('points an outside blocker’s arrow left: from its card’s left side to the right side of the issue it blocks', () => {
+    const identity = edgeIdentity('blocked-by', '2', '80');
+    const blocked = card(graph(withOutside), '2');
+    const blocker = card(graph(withOutside), '80');
+    for (const [name, options] of [['nothing selected', {}], ['the blocked issue selected', { selected: '2' }]] as const) {
+      const markup = graph(withOutside, options);
+      const { start, end } = lineOf(markup, identity);
+      // Selected, the path is written from the selection outward; the arrowhead below says which way it points.
+      assert.deepEqual([start.x, end.x].sort((a, b) => a - b), [blocked.x + blocked.width, blocker.x], name);
+      // Selected, the lines that come in share one arrowhead, drawn by the first of them.
+      const arrows = [...markup.matchAll(/<path class="ig-terminal"[^>]*>/g)].map(([tag]) => tag);
+      const own = arrows.find((tag) => tag.includes(`data-ig-group="${identity}"`));
+      const arrow = own ?? arrows.find((tag) => tag.includes(`data-ig-group="${edgeIdentity('blocked-by', '2', '1')}"`));
+      assert.ok(arrow !== undefined, `${name}: no arrowhead`);
+      assert.match(arrow, new RegExp(`translate\\(${(blocked.x + blocked.width).toFixed(2)} `), name);
+      const turned = Number(/rotate\((-?[\d.]+)\)/.exec(arrow)?.[1] ?? Number.NaN);
+      assert.ok(Math.abs(turned) > 90, `${name}: the arrowhead does not point left`);
+    }
+  });
+
+  it('draws the lines of the order on its right side, clear of the stations', () => {
+    const markup = graph(ordered);
+    const { start, end } = lineOf(markup, edgeIdentity('blocked-by', '2', '1'));
+    const right = card(markup, '1').x + card(markup, '1').width;
+    assert.deepEqual([start.x, end.x], [right, right]);
+  });
+});
+
+describe('a graph card is 200 by 56 with two lines (#373)', () => {
+  const long = 'Retype the call sites of the rate table so that no caller reads a price before the ledger is filled';
+
+  it('gives every card of one issue the same size, however long its title is', () => {
+    const markup = graph({ ...withOutside, issues: [issue('1', long), ...withOutside.issues.slice(1)] });
+    for (const [key, box] of cardsOf(markup)) {
+      assert.deepEqual([box.width, box.height], [200, 56], `card ${key}`);
+    }
+  });
+
+  it('keeps a cut title readable in full on hover and in the card’s name', () => {
+    const markup = graph({ ...withOutside, issues: [issue('1', long), ...withOutside.issues.slice(1)] });
+    for (const [key, title] of [['1', long], ['80', 'Issue 80']] as const) {
+      const row = new RegExp(`<li class="ig-rail-row" data-ig-key="${key}"[^>]*>`).exec(markup)?.[0] ?? '';
+      for (const attribute of ['title', 'aria-label']) {
+        const text = new RegExp(` ${attribute}="([^"]*)"`).exec(row)?.[1] ?? '';
+        assert.ok(text.includes(title), `the ${attribute} of ${key} leaves out its title`);
+        assert.ok(text.includes(`#${key}`), `the ${attribute} of ${key} leaves out its number`);
+      }
+    }
+  });
+});
+
+describe('the key stands at the foot of the graph and names only what the graph draws (#373)', () => {
+  it('names the drawn kinds and no other, with the four readiness marks', () => {
+    assert.deepEqual(keyOf(graph(ordered)), ['is blocked by', ...READINESS]);
+    assert.deepEqual(keyOf(graph(withOutside)), ['is blocked by', 'is a duplicate of', ...READINESS]);
+    // With one issue selected, only its own lines draw.
+    assert.deepEqual(keyOf(graph(withOutside, { selected: '2' })), ['is blocked by', ...READINESS]);
+  });
+
+  it('draws no key when the graph draws no line', () => {
+    assert.equal(keyOf(graph({ ...ordered, edges: [] })), null, 'an order with no relationship');
+    assert.equal(keyOf(graph(ordered, { compact: true })), null, 'the preview in a column draws no line');
+  });
+
+  it('draws no key in the list or the tree, which draw no line', () => {
+    for (const projection of ['linear', 'tree'] as const) {
+      const { markup } = renderViewer(fixtureDocument, { projection, dockLegend: true });
+      assert.equal(markup.includes('ig-legend'), false, `${projection} draws a key`);
+      assert.equal(markup.includes('data-legend='), false, `${projection} docks a key it does not draw`);
+    }
+  });
+
+  it('keeps the switch when every kind is switched off, so a reader can switch one on again', () => {
+    const legendSwitch = {
+      kind: 'switch' as const,
+      label: 'kinds to draw',
+      command: 'legend-kind',
+      drawn: '0 of 1 drawn',
+      kinds: [{ field: 'blocked-by' as const, count: 1, on: false, switchable: true }],
+    };
+    const markup = graph(ordered, { legendSwitch });
+    assert.match(markup, /<div class="ig-legend" data-switch="true"/);
+  });
+});

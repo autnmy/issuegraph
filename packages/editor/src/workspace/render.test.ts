@@ -215,22 +215,19 @@ describe('the workspace rules its own seams, so no edge is drawn twice', () => {
     }
   });
 
-  it('docks every composed viewer\u2019s legend, so the key survives the scroll', () => {
-    // The key to five line styles and three station fills is what makes every
-    // row and every edge on this surface legible, and it sat below everything
-    // it explains — so the one thing a reader consults WHILE reading was the
-    // one thing they had to leave the reading to reach.
-    //
-    // DERIVED FROM THE MARKUP, like the frame above: a zone added later has to
-    // answer the same question rather than inherit an answer by omission.
-    const markup = renderWorkspace(backlogOf(8), WORDS).markup;
-    const roots = [...markup.matchAll(/<section class="ig-viewer [^"]*"[^>]*>/g)].map(
-      (match) => match[0],
-    );
-    assert.ok(roots.length > 0, 'no viewer is composed here, so this proves nothing');
+  it('draws no key in the order list, and docks the graph’s at the graph’s own foot (#373)', () => {
+    // The key explains the lines, and the list draws none: over its rows it
+    // hid the order it was meant to explain.
+    const chain = backlogOf(8, { edges: [['blocked-by', 'i0002', 'i0001']] });
+    const markup = renderWorkspace(chain, { ...WORDS, selection: { kind: 'issue', key: 'i0001' } }).markup;
+    const roots = [...markup.matchAll(/<section class="ig-viewer [^"]*"[^>]*>/g)].map(([root]) => root);
+    const graph = roots.filter((root) => root.includes('data-projection="graph"'));
+    assert.equal(graph.length, 1, 'no graph is drawn here, so this proves nothing');
+    assert.ok(roots.length > graph.length, 'no list is drawn here, so this proves nothing');
     for (const root of roots) {
-      assert.match(root, /data-legend="docked"/, `a composed viewer lets its legend scroll away: ${root}`);
+      assert.equal(root.includes('data-legend="docked"'), graph.includes(root), root);
     }
+    assert.equal([...markup.matchAll(/class="ig-legend"/g)].length, 1, 'the key is drawn once, with the graph');
   });
 });
 
