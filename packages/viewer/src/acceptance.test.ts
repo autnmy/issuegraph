@@ -290,6 +290,9 @@ describe('the public surface', () => {
       'otherFirst',
       'phraseFrom',
       'provenanceClause',
+      // The order's dots need their key beside them where no graph is drawn: the
+      // editor's list, its groups and its tree (#373).
+      'readinessLegend',
       'recedingOf',
       'reconcile',
       // WHAT BOTH BUDGETS COUNT, for the editor's scale ladder: it decides the
