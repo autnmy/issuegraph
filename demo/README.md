@@ -65,7 +65,7 @@ again. What this page supplies is what the specification puts with a host:
 | file | what it is |
 |---|---|
 | `src/document.ts` | the projection of the explained order onto the viewer's `ViewerDocument`, plus the audit's input — from ONE derivation, so the audit's duplicate resolution and the store's cannot disagree |
-| `src/workspace.ts` | the sandbox: `mountWorkspace` over the store and that projection, plus the chrome the sandbox owns — the writes log, the versions line, the theme, canvas and document toggles, the armed outcome and the reset |
+| `src/workspace.ts` | the sandbox: `mountWorkspace` over the store and that projection, plus the chrome the sandbox owns — the versions line, the theme, state and document toggles, the armed outcome and the reset |
 | `src/order.ts` | the projection onto `@issuegraph/derive`, and the host's base ranking as an explicit input to it |
 | `src/seed.ts` | the comp, the dense layer and the scenario table, below |
 | `src/source.ts` | the in-memory adapter, with the two unhappy outcomes armable |
@@ -73,9 +73,8 @@ again. What this page supplies is what the specification puts with a host:
 
 **The sandbox's chrome shares the command attribute and its own listener.** A
 `data-ig-command` inside the mounted element is the mount's; one outside it —
-the masthead toggles, the writes log's `retry` and `discard` — is read by one
-delegated click on the sandbox root, which hands the mount's own commands to
-`handle.dispatch` and keeps `theme`, `canvas`, `scenario` and `reset` for itself.
+the theme, state and document toggles — is read by one delegated click on the
+sandbox root.
 
 **`textContent`, everywhere.** Every string this page writes is host chrome
 built with `createElement` and `textContent`, because a title is data an
@@ -90,8 +89,8 @@ output, escaped by `renderMarkup` — is the mount's now, not this page's.
 - **The three projections.** The rail is the linear one; the canvas is the graph
   — refusing at the top with component capsules, drawing a component when
   focused, and refusing again on the one component that is past budget on its
-  own; and the **tree** toggle swaps the canvas for the `decomposed-from`
-  hierarchy under its closed origins.
+  own; and the workspace's own **Sub-issues** switch swaps the canvas for the
+  `decomposed-from` hierarchy under its closed origins.
 - **Every edit path.** Create by the inspector (`+ add` → kind → search), by the
   keyboard (`R` → `1`–`5` → search → `⏎`), and by the canvas (drag a node onto
   another; the kind chooser opens at the drop point). Retype from the picker on a
@@ -251,8 +250,8 @@ silently break" a property of CI rather than a hope.
   merges, and nothing here will. The write states themselves DO draw on the
   canvas now — a pending edit marches and chips both its nodes, a refusal and a
   rejection take their own hue and mark, and a conflict draws its second version
-  beside the first — so the writes panel above the workspace is a log rather
-  than the only place a state is visible.
+  beside the first — and the log under the workspace's head says what did not
+  save, so the page keeps no list of its own.
 - **It is not published.** `private: true`, and it lives outside `packages/` on
   purpose — that directory is what the isolation guard, the consumer smoke test
   and the lint config all read as "this ships". The demo is a **consumer**.

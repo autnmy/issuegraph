@@ -33,17 +33,17 @@ Read the press off `event.composedPath()`. The browser fixes that list when disp
 - the control belongs to `root` when its index is below the index of `root`;
 - it is inside the mounted workspace when its index is below the index of `workspace`.
 
-`pressOf` in `demo/src/workspace.ts` does exactly this, and both the host's `onClick` and its `onKeydown` read presses through it. The mount's own `onClick` can keep reading `event.target`, because it is the listener that queues the redraw, so nothing is replaced yet when it runs.
+`pressOf` in `demo/src/workspace.ts` does exactly this, and the host's `onClick` reads presses through it. The mount's own `onClick` can keep reading `event.target`, because it is the listener that queues the redraw, so nothing is replaced yet when it runs.
 
 Do not count on a dispatched click to cover this in a test. To reproduce it, the control has to be replaced before the host's listener runs, for example by a listener lower on the path that removes it synchronously.
 
 ## Why it matters
 
-The failure shows only on real presses. The suite stays green while every command inside the workspace does nothing for a user of the host. Any host that adds its own chrome around the mount and reacts to commands drawn inside it meets this: in the demo, that is `HOST_COMMANDS_FROM_WORKSPACE` and the refresh after a narrow tab press.
+The failure shows only on real presses. The suite stays green while every command inside the workspace does nothing for a user of the host. Any host that adds its own chrome around the mount and reacts to commands drawn inside it meets this: in the demo, that is `HOST_COMMANDS_FROM_WORKSPACE`.
 
 ## Evidence
 
 - PR #255 replaces the `root.contains(control)` and `workspace.contains(control)` checks in `demo/src/workspace.ts` with `pressOf`, which finds the control in `event.composedPath()` and compares its index with the indexes of `root` and `workspace`. Its doc comment records that the mount's redraw replaces the control before the press bubbles to the host, and that a press dispatched from script does not show it.
-- The same pull request adds `onKeydown` in `demo/src/workspace.ts`, which reads its press through the same `pressOf`.
+- The same pull request added an `onKeydown` that read its press through the same `pressOf`. It went with the page's own middle-zone switch (#264), the only thing it kept in step.
 - `packages/editor/src/workspace/mount.ts`, which this pull request also changes, queues each redraw through `schedule`, and `schedule` calls `queueMicrotask`.
 - No test in this pull request drives a real user press. The browser ordering in Context is a premise, not a result of this change's tests.

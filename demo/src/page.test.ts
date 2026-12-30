@@ -63,7 +63,6 @@ describe('the page leaves to the workspace what the workspace draws', () => {
         {
           root: byId('sandbox', win.HTMLElement),
           workspace: byId('workspace', win.HTMLElement),
-          writes: win.document.getElementById('writes') ?? win.document.createElement('div'),
           versions: byId('versions', win.HTMLElement),
           outcome: byId('next-outcome', win.HTMLSelectElement),
         },
