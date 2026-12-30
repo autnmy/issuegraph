@@ -117,6 +117,9 @@ describe('the narrow tabs and the Related groups list, mounted', () => {
       await flush();
       assert.equal(page.handle.state.canvas, 'tree');
       assert.ok(treeOf(page) !== null, 'the switch did not draw the tree');
+      const foot = page.element.querySelector('[data-zone="canvas"]')?.lastElementChild ?? assert.fail('an empty zone');
+      assert.ok(foot.matches('.ig-legend'), 'the readiness key does not end the zone under the tree');
+      assert.equal(foot.querySelector('svg'), null, 'the tree has a key to lines it does not draw');
       // THE SWITCH SURVIVES THE TREE SWAP, or there would be no way back from it.
       assert.equal(option('sub-issues').getAttribute('aria-pressed'), 'true');
       assert.equal(option('related').getAttribute('aria-pressed'), 'false');

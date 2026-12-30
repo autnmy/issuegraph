@@ -2284,6 +2284,30 @@ describe('on a phone the order stays the view (#296)', () => {
   });
 });
 
+describe('the order’s dots always have their key beside them (#373)', () => {
+  const RAIL_KEY = ".ig-zone[data-zone='rail'] > .ig-legend";
+  const rule = (selector: string, declaration: string): string => `${selector} {\n    ${declaration};`;
+
+  it('stands the graph’s foot at the bottom of its zone, opaque, with the cards scrolling above it', () => {
+    const at = (property: string): string | undefined =>
+      declaredOn(workspaceStylesheet, '.ig-legend', property, [".ig-zone[data-zone='canvas']"])?.value;
+    assert.deepEqual(
+      ['position', 'bottom', 'margin-block-start', 'background', 'flex'].map(at),
+      ['sticky', '0', 'auto', 'var(--ig-bg)', 'none'],
+    );
+    assert.equal(declaredOn(workspaceStylesheet, ".ig-zone[data-zone='canvas']", 'flex-direction')?.value, 'column');
+  });
+
+  it('shows the order’s own key only where no graph stands beside the order: folded, or under 640', () => {
+    const css = withoutComments(workspaceStylesheet);
+    assert.equal(declaredOn(css, '.ig-legend', 'display', [".ig-zone[data-zone='rail']"])?.value, 'none');
+    assert.ok(containerBlock(css, 'width < 800px').includes(rule(`.ig-workspace[data-canvas='strip'] ${RAIL_KEY}`, 'display: flex')));
+    const phone = containerBlock(css, 'width < 640px');
+    assert.ok(phone.includes(rule(`.ig-workspace ${RAIL_KEY}`, 'display: flex')));
+    assert.ok(phone.includes(rule(".ig-workspace .ig-zone[data-zone='canvas'] > .ig-legend", 'display: none')));
+  });
+});
+
 describe('one recovery card per failed write: the log stands down where the Inspector shows (redesign lead’s ruling)', () => {
   const css = workspaceStylesheet.replace(/\/\*[\s\S]*?\*\//g, '');
   /** The text of the container block opened by `condition`, up to the next block. */

@@ -1761,7 +1761,7 @@ describe('the legend as a switch for each kind (#303, RULES, Graphs, Dense neigh
       legend,
       /<button type="button" class="ig-legend-switch" data-drawn="false" aria-pressed="false" data-ig-command="legend-kind" data-ig-value="serialize-with">/,
     );
-    assert.match(legend, /<span class="ig-legend-drawn">2 drawn out of 4<\/span><\/div>/);
+    assert.match(legend, /<span class="ig-legend-drawn">2 drawn out of 4<\/span><span class="ig-legend-keys" role="group" aria-label="Readiness">/);
   });
 
   it('shows a kind that always draws plain beside the switches, in full ink with its count, as no control (Design q351)', () => {
@@ -1771,7 +1771,7 @@ describe('the legend as a switch for each kind (#303, RULES, Graphs, Dense neigh
     assert.equal(legend.includes('data-ig-value="together-with"'), false);
   });
 
-  it('stays plain past 8 when nothing switches: each kind with its count, no switch, no figure, no readiness key (Design q351)', () => {
+  it('stays plain past 8 when nothing switches: each kind with its count, then the readiness key, no switch and no figure (Design q351, note 96)', () => {
     const plain: LegendSwitch = {
       kind: 'plain',
       kinds: [
@@ -1783,10 +1783,11 @@ describe('the legend as a switch for each kind (#303, RULES, Graphs, Dense neigh
     const start = markup.indexOf('<fieldset class="ig-legend" aria-label="Relationships">');
     assert.notEqual(start, -1, 'no plain legend');
     const legend = markup.slice(start, markup.indexOf('</fieldset>', start));
-    assert.equal(legend.match(/class="ig-legend-item"/g)?.length, 2);
+    assert.equal(legend.match(/class="ig-legend-count"/g)?.length, 2);
     assert.match(legend, /goes together with<\/span> <span class="ig-legend-count">3<\/span><\/span>/);
     assert.match(legend, /is a duplicate of<\/span> <span class="ig-legend-count">7<\/span><\/span>/);
-    for (const absent of ['data-switch', 'role="group"', 'ig-legend-drawn', 'ig-legend-keys', '<button']) {
+    assert.match(legend, /<span class="ig-legend-keys"/);
+    for (const absent of ['data-switch', 'ig-legend-drawn', '<button']) {
       assert.equal(legend.includes(absent), false, absent);
     }
     // Every kind draws: a plain legend switches nothing off.
@@ -1807,7 +1808,7 @@ describe('the legend as a switch for each kind (#303, RULES, Graphs, Dense neigh
   it('keeps the static key, readiness and all, without a switch', () => {
     const markup = render(fixtureDocument, { selected: '105' });
     assert.match(markup, /<fieldset class="ig-legend" aria-label="Relationships">/);
-    assert.match(markup, /<span class="ig-legend-keys">/);
+    assert.match(markup, /<span class="ig-legend-keys" role="group" aria-label="Readiness">/);
     assert.equal(markup.includes('ig-legend-switch'), false);
   });
 
