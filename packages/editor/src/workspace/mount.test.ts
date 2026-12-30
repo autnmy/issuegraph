@@ -341,11 +341,17 @@ describe('a redraw keeps the reader\u2019s place while the picture is the same',
         page.click(row);
         await flush();
       };
-      const offsets = (): readonly number[] => [zone('canvas').scrollTop, zone('canvas').scrollLeft, zone('inspector').scrollTop];
+      // THE BOX A BROWSER SCROLLS SIDEWAYS IS THE GRAPH'S OWN, not its zone.
+      const stage = (): HTMLElement => {
+        const found = zone('canvas').querySelector<HTMLElement>('.ig-stage');
+        assert.ok(found !== null, 'the canvas drew no graph');
+        return found;
+      };
+      const offsets = (): readonly number[] => [zone('canvas').scrollTop, stage().scrollLeft, zone('inspector').scrollTop];
       await pick('1');
       const before = zone('canvas');
       before.scrollTop = 140;
-      before.scrollLeft = 60;
+      stage().scrollLeft = 60;
       zone('inspector').scrollTop = 90;
 
       page.handle.update();

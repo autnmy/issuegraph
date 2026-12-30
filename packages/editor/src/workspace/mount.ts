@@ -317,6 +317,17 @@ const AUDIT_OVERLAY = '.ig-audit-overlay';
  * keeps: the audit's findings and the log under the head.
  */
 const SCROLLED_REGIONS = [AUDIT_OVERLAY, '.ig-workspace-log'] as const;
+/**
+ * What scrolls around the selection, whose offsets a redraw keeps only while it
+ * draws the same canvas around the same selection (#382): another one opens at
+ * its start. The graph scrolls sideways in its own box, `.ig-stage`, and down
+ * with its zone.
+ */
+const SELECTION_REGIONS = [
+  '.ig-zone[data-zone="canvas"]',
+  '.ig-zone[data-zone="canvas"] .ig-stage',
+  '.ig-zone[data-zone="inspector"]',
+] as const;
 const GROUP_ATTRIBUTE = 'data-ig-group';
 const COMMAND_ATTRIBUTE = 'data-ig-command';
 
@@ -411,6 +422,10 @@ const REFUSED_INERT: ControlAnswer = Object.freeze({ kind: 'refused', reason: 'i
 /** A control whose activation the BROWSER performs. See {@link isNavigating}. */
 const REFUSED_NAVIGATION: ControlAnswer = Object.freeze({ kind: 'refused', reason: 'navigation' });
 
+/** A link publishes no command: the page it opens is what names it (#382). */
+const LINK_CHANNEL = 'href';
+const FOCUS_CHANNELS: readonly string[] = [...CONTROL_ATTRIBUTES, LINK_CHANNEL];
+
 /**
  * A control's identity across a redraw — every field `controlAnswer` reads
  * when it turns a press into a dispatch, and for that reason.
@@ -431,7 +446,7 @@ const REFUSED_NAVIGATION: ControlAnswer = Object.freeze({ kind: 'refused', reaso
  * key press reaches it too.
  */
 interface CommandFocus {
-  /** Which attribute published it — see {@link CONTROL_ATTRIBUTES}. */
+  /** Which attribute published it — see {@link FOCUS_CHANNELS}. */
   readonly channel: string;
   readonly zone: string | null;
   readonly control: string;
@@ -624,6 +639,8 @@ export function mountWorkspace(element: HTMLElement, options: MountWorkspaceOpti
   // shows would restore the 0 a hidden rail reports, and the reader would lose
   // their place in the order on the way back.
   let railOffset = 0;
+  /** The canvas mode and the selection last drawn: see {@link SELECTION_REGIONS}. */
+  let drawnPlace: string | null = null;
   let pending = false;
   let destroyed = false;
   // What the last redraw drew, kept so a key press can ask the viewer's own
@@ -1362,7 +1379,7 @@ export function mountWorkspace(element: HTMLElement, options: MountWorkspaceOpti
     // in its own branch — so a token reading only `data-ig-command` left the audit
     // toggle dropping focus to the body exactly as before. #149 says "any
     // command control", and this is the list that makes that true.
-    for (const channel of CONTROL_ATTRIBUTES) {
+    for (const channel of FOCUS_CHANNELS) {
       const control = active.getAttribute(channel);
       if (control === null) continue;
       const partial = {
@@ -1818,9 +1835,12 @@ export function mountWorkspace(element: HTMLElement, options: MountWorkspaceOpti
     // THE LOG UNDER THE HEAD IS BOUNDED THE SAME WAY, so a long run of failed
     // writes scrolls inside it, and every write that settles redraws this
     // surface while the reader is working down that list.
-    const scrolledBefore = SCROLLED_REGIONS.map(
-      (selector) => [selector, surface.querySelector<HTMLElement>(selector)?.scrollTop ?? 0] as const,
-    );
+    const place = JSON.stringify([state.canvas, state.selection]);
+    const scrolledBefore = [...SCROLLED_REGIONS, ...(place === drawnPlace ? SELECTION_REGIONS : [])].map((selector) => {
+      const region = surface.querySelector<HTMLElement>(selector);
+      return { selector, top: region?.scrollTop ?? 0, left: region?.scrollLeft ?? 0 };
+    });
+    drawnPlace = place;
     const active = doc.activeElement;
     // THE INSPECTOR'S STATE BEFORE THIS DRAW (#346): the rail folds and unfolds
     // only when it moves between lifted and not, so a draw that keeps it reads
@@ -2017,9 +2037,11 @@ export function mountWorkspace(element: HTMLElement, options: MountWorkspaceOpti
     // so the element captured from is gone. A region that shrank clamps this on
     // assignment, and one the redraw removed — the audit going clean — is
     // simply absent, which is why nothing is restored rather than zeroed.
-    for (const [selector, scrollTop] of scrolledBefore) {
+    for (const { selector, top, left } of scrolledBefore) {
       const region = surface.querySelector<HTMLElement>(selector);
-      if (region !== null) region.scrollTop = scrollTop;
+      if (region === null) continue;
+      region.scrollTop = top;
+      region.scrollLeft = left;
     }
     // THE LIST THE READER JUST OPENED IS BROUGHT INTO VIEW. See
     // `revealIsolated` for why the control and the list are in different zones.
@@ -2192,19 +2214,19 @@ export function mountWorkspace(element: HTMLElement, options: MountWorkspaceOpti
         railOffset = rail.scrollTop;
       }
     } else {
-      // THE COMMAND CONTROL, WHERE THE RAIL CANNOT ANSWER. Strictly additive:
-      // it is reached only when `focusedKey()` found nothing, which is exactly
-      // the case `focusRow(null)` returned from without moving focus at all —
-      // so no control that has a keyed ancestor changes behaviour, and the
-      // rail's roving tab stop is untouched.
+      // THE ROW FIRST, WHICH MOVES THE TAB STOP WITH IT, then the control where
+      // the row is not the answer: the focus was in no row, or it was on a
+      // link in one, and Enter on the row selects where Enter on the link opens
+      // the page (#382). A draw that folds the rail away keeps the row's answer,
+      // because a link the fold hides cannot take the focus.
       //
       // The control can legitimately be gone: the edit it named landed, the
       // relationship it belonged to was deleted, the recovery card it sat in
       // resolved. `refocusCommand` says so rather than guessing, and the rail
       // fallback below is then the same one that ran before.
-      const restored =
-        focused === null && commandToken !== null && refocusCommand(commandToken);
-      if (!restored) focusRow(focused);
+      focusRow(focused);
+      const onLink = commandToken?.channel === LINK_CHANNEL && inspectorState() === inspectorBefore;
+      const restored = (focused === null || onLink) && commandToken !== null && refocusCommand(commandToken);
       // A LAST RESORT, because half of these controls RESOLVE THEMSELVES. A
       // picker option closes the picker; `retry`, `discard`, `cancel` and
       // `dismiss-change` each remove the card they sit in — so `refocusCommand`
