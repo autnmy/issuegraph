@@ -385,8 +385,8 @@ export const defaultTheme: Theme = Object.freeze({
     '--ig-weight-heavy': '700',
     // "Order preview", the panel's own label, at 11px uppercase.
     '--ig-tracking-label': '0.14em',
-    // §16b's column headers — "The work order ↓", "Explains the order", "Not
-    // worked" — which name a group WITHIN a frame rather than the frame.
+    // The graph's column header, "The work order ↓", which names a group WITHIN
+    // a frame rather than the frame.
     '--ig-tracking-group': '0.1em',
     // §16a's status pill ("now") and its unit badge ("⧉ one unit · 2 issues"),
     // both 9.5px uppercase and sitting in the same list at DIFFERENT tracking.

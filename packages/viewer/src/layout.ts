@@ -26,7 +26,7 @@
 import type { NormalizedDocument, ViewerEdge } from './document.ts';
 import { LEGEND_ORDER } from './parts.ts';
 import { type MetricToken, type Theme, defaultTheme } from './theme.ts';
-import { treatmentFor } from './vocabulary.ts';
+import { type EdgeTerminal, treatmentFor } from './vocabulary.ts';
 
 /**
  * Custom properties carrying LAYOUT OUTPUT rather than theme input.
@@ -465,13 +465,18 @@ export interface EdgeGeometry {
 }
 
 /**
- * Where an edge leaves and enters, in the fraction of a box's height it uses.
- *
- * Departures leave low and arrivals enter high, so a card's own line in and its
- * own line out do not meet on one point.
+ * Where a line meets a card, as a share of the card's height: ONE PLACE FOR EACH
+ * END MARK. The mark tells the kinds apart without colour, so no other line may
+ * end or start on it. An end with no mark, which is every start and both ends of
+ * a kind that reads the same both ways, takes the lowest place.
  */
-const DEPART_FRACTION = 0.75;
-const ARRIVE_FRACTION = 0.25;
+const END_PLACE: Readonly<Record<EdgeTerminal, number>> = Object.freeze({
+  arrow: 1 / 5,
+  'hollow-circle': 2 / 5,
+  tee: 3 / 5,
+  none: 4 / 5,
+  enclosure: 4 / 5,
+});
 
 /**
  * The bound a line meets a card on: the one that faces the channel, which the
@@ -538,8 +543,8 @@ export function edgeGeometry(
   const { from: near, width } = layout.channel;
   const bow = from.column !== to.column ? 1 / 2 : from.column === 'spine' ? BOW : 1 - BOW;
   const controlX = near + width * bow;
-  const start = anchor(from, DEPART_FRACTION);
-  const end = anchor(to, ARRIVE_FRACTION);
+  const start = anchor(from, END_PLACE.none);
+  const end = anchor(to, END_PLACE[treatmentFor(edge.field).terminal]);
   const controlY = (start.y + end.y) / 2;
 
   const d = `M ${fixed(start.x)} ${fixed(start.y)} Q ${fixed(controlX)} ${fixed(controlY)} ${fixed(end.x)} ${fixed(end.y)}`;

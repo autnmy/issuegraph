@@ -130,8 +130,8 @@ export function normalAt(start: Point, end: Point): Point {
  * A normal has two directions and `normalAt` picks one from the order the
  * endpoints happen to be in — which is a fact about traversal, not about the
  * drawing. Measured: for an upward `blocked-by` between two spine cards it
- * points at +x, and both endpoints sit on the cards' LEFT bounds, so every mark
- * offset that way landed INSIDE the card — where the rail, an opaque HTML layer
+ * points the same way whichever side of the cards the line runs on, so a mark
+ * offset that way could land INSIDE the card — where the rail, an opaque HTML layer
  * painted after the canvas, hides it completely. Marks that render and cannot be
  * seen, which is worse than marks that do not render.
  *

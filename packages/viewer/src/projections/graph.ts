@@ -111,7 +111,7 @@ export const CLUSTER_ONLY_BUDGET = 300;
  * this projection draws. Most become an arc between two cards. An edge whose
  * two ends share one card — a `together-with` pair, or any relationship between
  * members of one unit — draws no arc, but it is drawn: as the unit's enclosure,
- * one title per member, and as a chip on the card's badge row. So a unit's
+ * and one title per member. So a unit's
  * members count, each of them, which is also how the capsules have always
  * counted them ("3 issues" for a three-member unit) and what "related issues"
  * says. An edge `normalizeDocument` dropped — dangling, or a `together-with`
@@ -715,8 +715,7 @@ function drawableEdges(
       edge.field === 'blocked-by' ? { field: edge.field, from: edge.to, to: edge.from } : edge;
     // ONE STATION PER SLOT MEANS ONE BOX PER SLOT, so an edge inside a unit has
     // both ends on the same card and no arc to draw. It is not lost: the card
-    // lists its members, and the badge row names the relationship, which is the
-    // same treatment the list projection gives it. `edgeGeometry` answers null
+    // lists its members, as the list projection does. `edgeGeometry` answers null
     // for exactly that case, and it resolves a member to its unit's card for
     // every other — so this asks the geometry rather than deciding twice.
     const arc = edgeGeometry(layout, drawn);
@@ -934,7 +933,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
 
   const diagnostics: string[] = [];
   let canvas: ElementSpec | null;
-  let foot: ElementSpec | null = null;
+  let kinds: ReadonlySet<EdgeField> = new Set();
 
   if (statesItsOwnCause(document) && (drawsNothing || nodeCount === 0)) {
     // THE HOST'S NOTICE IS THE PANEL'S ONE CAUSE STATEMENT — see `linear.ts`.
@@ -964,7 +963,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
     const off = switchedOff(options.legendSwitch);
     // No arcs in the column: §16b says they cannot be drawn legibly there, and
     // an arc drawn illegibly is worse than an arc a reader knows to expand for.
-    // The badge row on every card still names the relationship.
+    // The list names each row's first relationship.
     const drawable = layout.compact ? [] : drawableEdges(document, layout, receding, off);
     // ONE ISSUE SELECTED, ITS LINES SHARE A TRUNK PER KIND AND DIRECTION (RULES,
     // Graphs, Dense neighbourhoods). With nothing selected, a set, or a
@@ -972,7 +971,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
     // into and out of one selection, and a set has no one card to gather on.
     const hub = typeof options.selected === 'string' ? options.selected : null;
     const routes = hub === null ? [] : trunkRoutes(layout, hub, drawable.map(({ drawn }) => drawn), theme);
-    foot = layout.compact ? null : legend(drawnKinds(layout, drawable, receding), options.legendSwitch);
+    kinds = drawnKinds(layout, drawable, receding);
     drawable.forEach(({ edge, identity, arc }, index) => {
       const route = routes[index] ?? null;
       const geometry = route?.geometry ?? arc;
@@ -1044,6 +1043,10 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
       [spine, ...edgeLayers],
     );
   }
+
+  // WHATEVER THE CANVAS DREW: with the kinds of a picked issue switched off, an
+  // issue outside the order has no card either, and the switch is the way back.
+  const foot = layout.compact ? null : legend(kinds, options.legendSwitch);
 
   // ONE LIST PER COLUMN. Every card in one list called "work order" told a
   // screen reader that the issues outside the order are ordered work.
