@@ -109,10 +109,11 @@ describe('the host facts are drawn once per workspace', () => {
     const page = await mounted(SEED, { project: hostedProject });
     try {
       const count = (selector: string): number => page.element.querySelectorAll(selector).length;
-      assert.equal(count('.ig-header'), 1);
+      // THE COUNTS ARE THE ORDER HEAD'S (#366), so the viewer draws no header of its own.
+      assert.equal(count('.ig-header'), 0);
+      assert.equal(count('.ig-order-count'), 1);
       assert.equal(count('[data-ig-command="refresh"]'), 1);
       assert.equal(count('.ig-now'), 1);
-      assert.ok(page.zone('rail')?.querySelector('.ig-header') !== null, 'the header is not in the rail');
       // THE MOVE ITSELF, ASSERTED IN BOTH DIRECTIONS. One of these alone would
       // pass while the control was drawn twice.
       assert.ok(
@@ -128,10 +129,9 @@ describe('the host facts are drawn once per workspace', () => {
 
       page.handle.update({ canvas: 'tree' });
       await flush();
-      assert.equal(count('.ig-header'), 1, 'the tree canvas drew a second header');
+      assert.equal(count('.ig-header'), 0, 'the tree canvas drew a header');
       assert.equal(count('[data-ig-command="refresh"]'), 1, 'the tree canvas drew a second refresh control');
       assert.equal(count('.ig-now'), 1);
-      assert.equal(page.zone('canvas')?.querySelector('.ig-header'), null);
     } finally {
       page.handle.destroy();
       page.dom.window.close();

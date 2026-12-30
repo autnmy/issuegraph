@@ -107,16 +107,13 @@ describe('the host-facts port', () => {
     const order = markup.indexOf('<ol class="ig-list" aria-label="work order"');
     assert.notEqual(now, -1);
     assert.ok(now < order, 'the NOW list is not above the order');
-    assert.match(markup, /<li class="ig-now-row" data-ig-group="110" aria-label="Tidy the changelog — Review · 12m">/);
-    // §16a's band is a two-line head like every other row: the title, and the
-    // identity and phase 2px beneath it. On one line at three different ends of
-    // the band — which is what shipped — the row being worked read as LESS
-    // structured than the queued rows under it.
-    assert.match(markup, /<span class="ig-now-mark" aria-hidden="true">now<\/span><div class="ig-row-head"><span class="ig-title">Tidy the changelog<\/span>/);
-    // THE KEY GIVES WAY, THE CLOCK DOES NOT (#219): the identity and the phase
-    // and elapsed time are two spans, so a long key cannot cut the clock.
-    assert.match(markup, /<span class="ig-now-meta" title="#110 · Review · 12m"><span class="ig-id">[^]*?<\/span><span class="ig-now-clock"> · Review · 12m<\/span><\/span><\/div>/);
-    assert.match(markup, /<span class="ig-now-phase"><span class="ig-now-pulse" aria-hidden="true"><\/span>working<\/span>/);
+    // AN ORDER ROW WITH NO RANK (#366): its dot where a row's dot stands, the
+    // title, and "#110 · Being worked · Review, 12m" under it. No badge before
+    // the title and no word after it.
+    const row = /<li class="ig-now-row" data-ig-group="110">([^]*?)<\/li>/.exec(markup)?.[1] ?? '';
+    assert.match(row, /^<div class="ig-rank-cell" aria-hidden="true"><span class="ig-station" data-fill="working"[^>]*><\/span><\/div><div class="ig-row-head"><span class="ig-title">Tidy the changelog<\/span>/);
+    assert.match(row, /<span class="ig-now-meta" title="#110 · Being worked · Review, 12m"><span class="ig-id">[^]*?<\/span><span class="ig-now-clock"> · Being worked · Review, 12m<\/span><\/span><\/div>$/);
+    assert.equal(/>(?:now|working)</.test(row), false, 'the row still draws the badge or the word at its end');
     // ONE ELEMENT PER KEY CARRIES THE FOCUS ATTRIBUTE. 110 also holds no slot
     // here, but a running issue that did would otherwise be indexed twice.
     const focusRows = markup.match(/data-ig-key="110"/g) ?? [];

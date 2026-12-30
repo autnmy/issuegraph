@@ -1487,7 +1487,7 @@ describe('the legend, the held row, the footer group and issue numbers, as the e
 
   it('draws all four readiness keys at the export\u2019s eight (q303)', () => {
     const inside = ['.ig-viewer', '.ig-legend', '.ig-legend-keys', '.ig-legend-item'];
-    for (const target of [".ig-station[data-fill='filled']", ".ig-station[data-fill='hollow']", ".ig-station[data-fill='dashed']", '.ig-legend-working']) {
+    for (const target of [".ig-station[data-fill='filled']", ".ig-station[data-fill='hollow']", ".ig-station[data-fill='dashed']", ".ig-station[data-fill='working']"]) {
       for (const property of ['block-size', 'inline-size']) {
         assert.equal(declaredOn(viewerStylesheet, target, property, inside)?.value, 'var(--ig-space-snug)', `${target} ${property}`);
       }
@@ -1497,13 +1497,33 @@ describe('the legend, the held row, the footer group and issue numbers, as the e
   });
 
   it('draws work in flight in the progress state, not the accent "Ready now" shares', () => {
-    const places: readonly (readonly [string, readonly string[]])[] = [
-      ['.ig-legend-working', ['.ig-viewer', '.ig-legend', '.ig-legend-keys', '.ig-legend-item']],
-      ['.ig-now-pulse', ['.ig-viewer', '.ig-now', '.ig-now-row', '.ig-now-phase']],
-    ];
-    for (const [target, inside] of places) {
-      assert.equal(declaredOn(viewerStylesheet, target, 'background', inside)?.value, 'var(--ig-state-progress)', target);
+    const target = ".ig-station[data-fill='working']";
+    for (const inside of [
+      ['.ig-viewer', '.ig-legend', '.ig-legend-keys', '.ig-legend-item'],
+      ['.ig-viewer', '.ig-now', '.ig-now-row', '.ig-rank-cell'],
+    ]) {
+      assert.equal(declaredOn(viewerStylesheet, target, 'background', inside)?.value, 'var(--ig-state-progress)', inside.at(-1));
     }
+  });
+
+  it('draws the row being worked as an order row: its columns, its padding, and no ground of its own (#366)', () => {
+    const now = ['.ig-viewer', '.ig-now'];
+    const order = ['.ig-viewer', '.ig-list'];
+    for (const property of ['grid-template-columns', 'padding', 'min-height', 'border-bottom']) {
+      const drawn = declaredOn(viewerStylesheet, '.ig-now-row', property, now)?.value;
+      assert.ok(drawn !== undefined, `the row states no ${property}`);
+      assert.equal(drawn, declaredOn(viewerStylesheet, '.ig-slot', property, order)?.value, property);
+    }
+    for (const property of ['background', 'box-shadow']) {
+      assert.equal(declaredOn(viewerStylesheet, '.ig-now-row', property, now), undefined, `the row draws a ${property}`);
+    }
+  });
+
+  it('never cuts the number of the issue being worked: the words after it end in an ellipsis (#366)', () => {
+    const inside = ['.ig-viewer', '.ig-now', '.ig-now-row', '.ig-row-head', '.ig-now-meta'];
+    assert.equal(declaredOn(viewerStylesheet, '.ig-id', 'flex', inside)?.value, 'none');
+    assert.equal(declaredOn(viewerStylesheet, '.ig-now-clock', 'text-overflow', inside)?.value, 'ellipsis');
+    assert.equal(declaredOn(viewerStylesheet, '.ig-now-clock', 'min-width', inside)?.value, '0');
   });
 
   it('heads the group "Not in the order" with a bare count, draws no lede, and no second line of reasons', () => {

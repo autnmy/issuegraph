@@ -654,7 +654,7 @@ describe('the graph projection', () => {
 
     assert.match(markup, /class="ig-refusal"/);
     assert.match(markup, /<ol class="ig-now"/, 'the refusal dropped the running job');
-    assert.match(markup, /Review · 9m/);
+    assert.match(markup, /Being worked · Review, 9m/);
   });
 
   it('walks the spine in the order the layout drew it, NOW first', () => {

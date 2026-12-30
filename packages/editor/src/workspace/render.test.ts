@@ -1878,9 +1878,12 @@ describe('the workspace splits the host facts between the header and the rail', 
     return { header: markup.slice(headerAt, railAt), rail: markup.slice(railAt, canvasAt) };
   }
 
-  it('keeps the order’s own tally and the NOW row in the rail', () => {
+  it('heads the rail once, with the order’s own count and cap, over the row being worked (#366)', () => {
     const { rail } = zones(renderWorkspace(HOSTED, WORDS).markup);
-    assert.match(rail, /<span class="ig-count-chip" data-count="ready">8 ready now · 2 at a time<\/span>/);
+    const head = /<span class="ig-order-count">([^<]*)<\/span>/.exec(rail)?.[1];
+    assert.equal(head, `8 ${WORDS.words.workOrderRanked} · 2 ${WORDS.words.workOrderAtATime}`);
+    assert.equal(rail.includes('ig-header'), false, 'the viewer draws a second header under the host’s');
+    assert.equal(/data-count="(?:ranked|ready|held)"/.test(rail), false, 'the rail says its counts twice');
     assert.match(rail, /<li class="ig-now-row" data-ig-group="i0003"/);
   });
 
@@ -1960,9 +1963,9 @@ describe('the workspace splits the host facts between the header and the rail', 
     assert.equal(header.includes('nothing declares yet'), false, 'the note followed the counts up');
   });
 
-  it('draws one header per workspace, and none in the canvas', () => {
+  it('draws one header per workspace, and none of the viewer’s own', () => {
     const result = renderWorkspace(HOSTED, WORDS);
-    assert.equal((result.markup.match(/class="ig-header"/g) ?? []).length, 1);
+    assert.equal(result.markup.includes('class="ig-header"'), false);
     assert.equal((result.markup.match(/class="ig-workspace-header"/g) ?? []).length, 1);
     assert.equal((result.markup.match(/data-ig-command="refresh"/g) ?? []).length, 1);
   });
