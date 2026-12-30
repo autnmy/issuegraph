@@ -197,6 +197,9 @@ export {
 // The legend's per-kind switch (#303): the editor builds one for a dense
 // selection and hands it to the graph through `SceneOptions.legendSwitch`.
 export type { LegendCount, LegendSwitch, LegendSwitchKind } from './parts.ts';
+// The readiness key on its own: the editor draws it where the order stands
+// without a graph (#373).
+export { readinessLegend } from './parts.ts';
 // The empty work order in the host's words (#34419), handed to the list through `SceneOptions.emptyOrder`.
 export type { EmptyOrderWords, WordPart } from './parts.ts';
 

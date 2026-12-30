@@ -125,7 +125,7 @@ describe('the host-facts port', () => {
     const graph = renderViewer(hostedFixtureDocument, { projection: 'graph' }).markup;
     assert.equal(graph.includes('<ol class="ig-now"'), false, 'the graph still draws the NOW band');
     assert.match(graph, /<div class="ig-card" data-column="spine" data-held="false" data-now="true"/);
-    assert.match(graph, /<span class="ig-spine-station" data-fill="filled"[^>]*aria-label="working now"/);
+    assert.match(graph, /<span class="ig-spine-station" data-fill="working"[^>]*aria-label="working now"/);
   });
 
   it('marks the NOW row of a selected issue as an order row is marked (#366)', () => {

@@ -153,7 +153,7 @@ test("the Light theme names exactly the viewer's colour tokens, with no stray ke
   );
 });
 
-test("asking for the Light theme twice, then Dark, leaves themeFor('default') the untouched defaultTheme", () => {
+test("asking for the Light theme twice, then Dark, leaves themeFor('default') the default theme with this page's one colour", () => {
   // themeFor feeds both the first mount and every later theme switch. A Light
   // theme built by writing into defaultTheme's own colours would turn the Dark
   // workspace light as soon as a reader toggled once, so this asks in the order
@@ -163,9 +163,24 @@ test("asking for the Light theme twice, then Dark, leaves themeFor('default') th
   const dark = themeFor('default');
 
   assert.deepEqual(second.colors, first.colors, 'asking for the Light theme twice changed it');
-  assert.equal(dark, defaultTheme, 'the Dark workspace is not the packages default theme');
+  assert.deepEqual(
+    COLOR_TOKENS.filter((token) => dark.colors[token] !== defaultTheme.colors[token]),
+    ['--ig-state-progress'],
+    'the Dark workspace changes more of the packages default theme than its "Being worked" colour',
+  );
   const shared = COLOR_TOKENS.filter((token) => first.colors[token] === dark.colors[token]);
   assert.deepEqual(shared, [], 'the Light and Dark themes carry the same value for these tokens');
+});
+
+test('"Being worked" has its own colour in both themes, the violet the page draws a duplicate in', () => {
+  // The packages draw "Ready now" and "Being worked" in one accent, so in the
+  // key the two dots could not be told apart.
+  for (const [name, violet] of [['default', '#B037F1'], ['paper', '#6B2E9E']] as const) {
+    const { colors } = themeFor(name);
+    assert.equal(colors['--ig-state-progress'], violet, name);
+    assert.equal(colors['--ig-edge-duplicate-of'], violet, `${name}: the page has another violet`);
+    assert.notEqual(colors['--ig-state-progress'], colors['--ig-station-ready'], `${name}: "Ready now" has the same colour`);
+  }
 });
 
 test("the Light theme's state hues clear 3:1 on every surface at full strength and at the editor's opacity", () => {
@@ -216,7 +231,8 @@ test("the Light theme's state hues clear 3:1 on every surface at full strength a
 });
 
 /**
- * The Dark workspace is the packages' default theme, so this page must not
+ * The Dark workspace is the packages' default theme with one colour of this
+ * page's own (`DARK_THEME`), so this page must not
  * restyle the packages from its own stylesheet: a `--ig-*` property set here,
  * or a rule on one of the packages' `.ig-` classes, would change the Dark
  * workspace without passing through a theme. The one exception is the loading

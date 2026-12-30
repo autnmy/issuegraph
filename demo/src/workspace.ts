@@ -499,6 +499,15 @@ export const WORKSPACE_WORDS: MountWords = {
 };
 
 /**
+ * The first theme: the packages' own, with one colour of this page. The
+ * packages draw "Ready now" and "Being worked" in one accent; here the work in
+ * flight takes the violet this page already has.
+ */
+const DARK_THEME: Theme = extendTheme(defaultTheme, {
+  colors: { '--ig-state-progress': defaultTheme.colors['--ig-edge-duplicate-of'] },
+});
+
+/**
  * The second theme: the paper palette the viewer documents, so the switcher
  * proves the contract the Descant embed relies on — redeclare the tokens,
  * touch nothing else. The values are the light palette the viewer's
@@ -539,8 +548,8 @@ export const PAPER_THEME: Theme = extendTheme(defaultTheme, {
     '--ig-state-failed-fill': '#F6E3DC',
     // The light ground an attention note's title sits on.
     '--ig-state-conflict-fill': '#F7EDD3',
-    // The paper accent, for work in flight.
-    '--ig-state-progress': '#0A5B8A',
+    // The violet above, for work in flight, as in the first theme.
+    '--ig-state-progress': '#6B2E9E',
     // The export's light fill-strong: its dark ink at 8% over the ground.
     '--ig-fill-strong': 'rgb(25 28 34 / 0.08)',
     // The two state hues again, for the dot that marks each state.
@@ -550,7 +559,7 @@ export const PAPER_THEME: Theme = extendTheme(defaultTheme, {
 });
 
 export function themeFor(name: ThemeName): Theme {
-  return name === 'paper' ? PAPER_THEME : defaultTheme;
+  return name === 'paper' ? PAPER_THEME : DARK_THEME;
 }
 
 // ONLY A REFUSED-BEFORE-SENDING WRITE IS THE SANDBOX'S TO LIST. The editor's

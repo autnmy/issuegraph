@@ -216,7 +216,7 @@ describe('the canvas around a selection', () => {
       ['serialize-with', 'false', 'serializes with 4'],
       ['decomposed-from', 'false', 'was decomposed from 1'],
     ]);
-    assert.match(legend, new RegExp(`<span class="ig-legend-drawn">${WORKSPACE_WORDS.relationshipsDrawn(12, 17)}</span></div>`));
+    assert.match(legend, new RegExp(`<span class="ig-legend-drawn">${WORKSPACE_WORDS.relationshipsDrawn(12, 17)}</span><span class="ig-legend-keys"`));
   });
 
   it('past 8 with serialize-with switched on: its lines and its four neighbours join', () => {
@@ -380,10 +380,10 @@ describe('the legend past 8, by how many kinds switch (Design q351)', () => {
     assert.equal(canvas.includes('data-switch="true"'), false, 'a switch with nothing to choose');
     assert.equal(canvas.includes(WORKSPACE_WORDS.relationshipsToDraw), false, 'the switch’s group was named');
     assert.equal(canvas.includes('ig-legend-drawn'), false, 'a drawn figure with nothing to choose');
-    assert.equal(canvas.includes('ig-legend-keys'), false, 'the readiness key came back');
+    assert.match(canvas, /<span class="ig-legend-keys"/, 'the order’s dots lost their key');
     assert.match(canvas, /<fieldset class="ig-legend" aria-label="Relationships">/);
     // The board's plain entry: swatch, words and count, as a switch draws them, with no glyph.
-    assert.deepEqual(entries(canvas, 'fieldset.ig-legend .ig-legend-item'), [
+    assert.deepEqual(entries(canvas, 'fieldset.ig-legend > .ig-legend-item'), [
       ['span', 'no control', 'goes together with 3'],
       ['span', 'no control', 'is a duplicate of 7'],
     ]);

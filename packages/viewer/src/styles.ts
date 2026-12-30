@@ -379,47 +379,11 @@ export const viewerStylesheet = `
   padding: 0;
 }
 
-/* THE LEGEND DOCKS AGAINST THE CONTAINER'S SCROLLPORT, NOT THIS ROOT'S.
-   See SceneOptions.dockLegend for why only a container can ask for this.
-
-   THE overflow LINE IS THE WHOLE MECHANISM AND LOOKS LIKE A TIDY-UP. A sticky
-   element positions against its nearest SCROLLPORT, and an ancestor with
-   overflow: hidden is one — so with the root left as it is above, the legend
-   sticks to a box that never scrolls, which is the box it already sat at the
-   bottom of. Nothing moves, nothing errors, and the declaration below reads as
-   though it works. Lifting the clip hands the legend the container's scroller
-   instead, which is the only one that scrolls.
-
-   WHICH IS ALSO WHY THIS IS SAFE ONLY WITH THE FRAME DECLINED. The clip exists
-   so a drawn radius cuts its own corners; a root that has stopped clipping must
-   not be drawing one. The rule above and this one are written to be passed
-   together, and the workspace passes both.
-
-   NO z-index, DELIBERATELY. The legend is the root's last child, so it already
-   paints over the order it overlaps; a layer number here would be a claim about
-   a stacking order this package does not own. */
-.ig-viewer[data-legend='docked'] {
-  overflow: visible;
-}
-
-/* bottom: 0 IS A DEFAULT THE CONTAINER OVERRIDES, not a fixed position. A
-   container with something of its own already pinned to that edge — the
-   grooming workspace's rail footer — sets this element's bottom to clear it,
-   from a height it measures rather than from a number either package wrote
-   down and both would have to keep true. */
-/* A DOCKED LEGEND TAKES THE ROOT'S OWN GROUND (issue 293). The bar draws no
-   ground of its own, as the export draws it, which is right where it sits
-   below the drawing; docked, it is sticky over rows that scroll beneath it,
-   and with no ground those rows would show through its words. */
-.ig-viewer[data-legend='docked'] > .ig-legend {
-  background: var(--ig-bg);
-  position: sticky;
-  bottom: 0;
-}
-
 .ig-viewer *,
 .ig-viewer *::before,
-.ig-viewer *::after {
+.ig-viewer *::after,
+.ig-legend,
+.ig-legend * {
   box-sizing: border-box;
 }
 
@@ -1434,6 +1398,7 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 .ig-stage {
   block-size: var(--ig-stage-h);
   inline-size: var(--ig-stage-w);
+  margin-block-end: var(--ig-space);
   max-inline-size: 100%;
   overflow-x: auto;
   overflow-y: hidden;
@@ -1602,6 +1567,12 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 
 .ig-spine-station[data-fill='filled'] {
   background: var(--ig-station-ready);
+  color: var(--ig-bg);
+}
+
+.ig-spine-station[data-fill='working'] {
+  background: var(--ig-state-progress);
+  border-color: var(--ig-state-progress);
   color: var(--ig-bg);
 }
 
@@ -1807,6 +1778,12 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 
 .ig-spine-station[data-fill='filled'][data-recede='true'] {
   background: color-mix(in srgb, var(--ig-station-ready) ${RECEDE_PERCENT}, var(--ig-bg));
+  color: var(--ig-text);
+}
+
+.ig-spine-station[data-fill='working'][data-recede='true'] {
+  background: color-mix(in srgb, var(--ig-state-progress) ${RECEDE_PERCENT}, var(--ig-bg));
+  border-color: color-mix(in srgb, var(--ig-state-progress) ${RECEDE_PERCENT}, var(--ig-bg));
   color: var(--ig-text);
 }
 
@@ -2055,14 +2032,18 @@ ${railDensity(".ig-viewer[data-density='dense']")}
   font-size: var(--ig-font-size-small);
   font-variant-numeric: tabular-nums;
   gap: var(--ig-space-tight);
+  white-space: nowrap;
 }
 
+/* WHOLE LABELS AND ROUND DOTS AT ANY WIDTH: a label that does not fit moves to
+   the next row with its dot. */
 .ig-legend-keys {
   display: inline-flex;
+  flex-wrap: wrap;
   font-family: var(--ig-font-ui);
   font-size: var(--ig-font-size-small);
   font-variant-numeric: tabular-nums;
-  gap: var(--ig-space-loose);
+  gap: var(--ig-space-tight) var(--ig-space-loose);
   margin-inline-start: auto;
 }
 
@@ -2077,6 +2058,14 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 .ig-legend[data-switch='true'] {
   column-gap: calc(var(--ig-space-micro) * 2);
   padding-block: calc(var(--ig-space-micro) * 2);
+  row-gap: 0;
+}
+
+/* The drawn figure ends the switch's row, so the readiness key takes the next. */
+.ig-legend[data-switch='true'] > .ig-legend-keys {
+  flex-basis: 100%;
+  justify-content: flex-end;
+  padding-block: var(--ig-space-tight);
 }
 
 .ig-legend-switch {
@@ -2133,6 +2122,7 @@ ${railDensity(".ig-viewer[data-density='dense']")}
    lead's ruling q303 on issue 296). */
 .ig-legend-keys .ig-station {
   block-size: var(--ig-space-snug);
+  flex: none;
   inline-size: var(--ig-space-snug);
 }
 `;

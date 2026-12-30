@@ -437,7 +437,7 @@ function spineStations(
         'span',
         {
           class: 'ig-spine-station',
-          'data-fill': box.now === true ? 'filled' : fill,
+          'data-fill': box.now === true ? 'working' : fill,
           'data-wait': waiting ? 'serialize' : null,
           // By this station's own key, so it always agrees with its card.
           'data-recede': recedeStamp(receding.keys.has(key)),
@@ -1057,7 +1057,9 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
 
   // WHATEVER THE CANVAS DREW: with the kinds of a picked issue switched off, an
   // issue outside the order has no card either, and the switch is the way back.
-  const foot = layout.compact ? null : legend(kinds, options.legendSwitch);
+  // A column draws no line, so it has no kind to switch.
+  const foot = legend(kinds, layout.compact ? undefined : options.legendSwitch);
+  const detached = options.detachLegend === true;
 
   // ONE LIST PER COLUMN. Every card in one list called "work order" told a
   // screen reader that the issues outside the order are ordered work.
@@ -1088,8 +1090,6 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
       // container that declines the frame does not know which projection it
       // was handed.
       'data-frame': options.frame === false ? 'none' : undefined,
-      // See `SceneOptions.dockLegend`. Only this root: the other two draw no key.
-      'data-legend': options.dockLegend === true ? 'docked' : undefined,
       // Stamped on all three roots rather than on the one that draws rows.
       // A projection toggle must not silently drop a host's decision, and
       // the graph carries a footer group of rows of its own. See
@@ -1160,7 +1160,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
         : element('p', { class: 'ig-count' }, [
             `${String(document.isolated.length)} ${document.isolated.length === 1 ? 'issue has' : 'issues have'} no relationships, so ${document.isolated.length === 1 ? 'it is' : 'they are'} not drawn`,
           ]),
-      foot,
+      detached ? null : foot,
       // LAST, because §16h calls it the panel FOOTER and the legend is a footer
       // bar. Above it, the line was not the last thing on the panel.
       adoptionNote(document, options.chrome),
@@ -1176,6 +1176,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
     // once. So the footer group stays where the canvas puts it and this field
     // says so. See `SceneOptions.detachFooter`.
     footer: null,
+    legend: detached ? foot : null,
     focusOrder,
     navigable: navigableKeys,
     lateral,

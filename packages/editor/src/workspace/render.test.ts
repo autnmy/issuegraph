@@ -6,6 +6,7 @@ import { EDGE_FIELDS, type EdgeField, edgeIdentity, isSymmetricEdgeField } from 
 import { KEY_ATTRIBUTE, type ViewerHold, issueNumber, labelFrom, treatmentFor } from '@issuegraph/viewer';
 import { normalizeDocument, recedingOf } from '@issuegraph/viewer';
 import { makeEdge } from '@issuegraph/store';
+import { JSDOM } from 'jsdom';
 
 import { RELATE_KEY, keyIntent } from '../create/keys.ts';
 import { AUDIT_SEVERITY_ATTRIBUTE } from '../audit/surface.ts';
@@ -47,6 +48,9 @@ function graphFor(
 }
 
 const WORDS = { words: WORKSPACE_WORDS } as const;
+
+/** The readiness marks of the key, in its order. */
+const READINESS = ['Ready now', 'Ready after its blockers', 'Held', 'Being worked'];
 
 /** Every readable text node, in document order. */
 function textNodes(markup: string): string[] {
@@ -215,19 +219,34 @@ describe('the workspace rules its own seams, so no edge is drawn twice', () => {
     }
   });
 
-  it('draws no key in the order list, and docks the graph’s at the graph’s own foot (#373)', () => {
-    // The key explains the lines, and the list draws none: over its rows it
-    // hid the order it was meant to explain.
+  it('ends the canvas zone with the key whatever it draws: the kinds while lines draw, the readiness marks always (#373)', () => {
     const chain = backlogOf(8, { edges: [['blocked-by', 'i0002', 'i0001']] });
-    const markup = renderWorkspace(chain, { ...WORDS, selection: { kind: 'issue', key: 'i0001' } }).markup;
-    const roots = [...markup.matchAll(/<section class="ig-viewer [^"]*"[^>]*>/g)].map(([root]) => root);
-    const graph = roots.filter((root) => root.includes('data-projection="graph"'));
-    assert.equal(graph.length, 1, 'no graph is drawn here, so this proves nothing');
-    assert.ok(roots.length > graph.length, 'no list is drawn here, so this proves nothing');
-    for (const root of roots) {
-      assert.equal(root.includes('data-legend="docked"'), graph.includes(root), root);
+    const cases: readonly (readonly [string, WorkspaceSelection, readonly string[]])[] = [
+      ['a line is drawn', { kind: 'issue', key: 'i0001' }, ['is blocked by']],
+      ['the picked issue has no line', { kind: 'issue', key: 'i0003' }, []],
+      ['nothing is picked, so the groups stand there', { kind: 'none' }, []],
+    ];
+    for (const [name, selection, kinds] of cases) {
+      const { document } = new JSDOM(renderWorkspace(chain, { ...WORDS, selection }).markup).window;
+      const canvas = document.querySelector('[data-zone="canvas"]') ?? assert.fail(`${name}: no canvas zone`);
+      assert.equal(canvas.querySelectorAll('.ig-legend').length, 1, `${name}: not one key`);
+      const foot = canvas.lastElementChild ?? assert.fail(`${name}: an empty zone`);
+      assert.ok(foot.matches('.ig-legend'), `${name}: the key does not end the zone`);
+      assert.deepEqual(
+        [...foot.querySelectorAll('.ig-legend-item > span:last-child')].map((words) => words.textContent),
+        [...kinds, ...READINESS],
+        name,
+      );
     }
-    assert.equal([...markup.matchAll(/class="ig-legend"/g)].length, 1, 'the key is drawn once, with the graph');
+  });
+
+  it('follows the ranked rows with the readiness marks alone, before "Not in the order" (#373)', () => {
+    const { document } = new JSDOM(renderWorkspace(backlogOf(3), WORDS).markup).window;
+    const key = document.querySelector('[data-zone="rail"] > .ig-legend') ?? assert.fail('no key in the order');
+    assert.deepEqual([...key.querySelectorAll('.ig-legend-item > span:last-child')].map((words) => words.textContent), READINESS);
+    const rows = [...document.querySelectorAll('[data-zone="rail"] .ig-slot')];
+    assert.ok(rows.length > 0, 'no row is drawn, so this proves nothing');
+    for (const row of rows) assert.ok((row.compareDocumentPosition(key) & 4) !== 0, 'a ranked row stands after the key');
   });
 });
 
@@ -3099,7 +3118,7 @@ describe('the narrow tabs and the Related groups list', () => {
     assert.match(canvas, /<section class="ig-ladder" data-tier="listed">/);
     // "The legend switches go."
     assert.equal(canvas.includes('data-switch="true"'), false, 'the legend switch was drawn over the list');
-    assert.equal(markup.includes('ig-legend'), false, 'a key was drawn where no line is');
+    assert.match(canvas, /<div class="ig-legend"><span class="ig-legend-keys"/, 'the readiness marks did not stay');
     // The one line, in the host's words, over the list.
     // The issue as the board writes it; a key that is not all digits is drawn as written.
     const line = WORKSPACE_WORDS.listedByRelationship(74, 'i0001');
