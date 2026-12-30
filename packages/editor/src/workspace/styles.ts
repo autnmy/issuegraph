@@ -435,6 +435,10 @@ export const workspaceStylesheet = `
   /* A COLUMN, SO THE FOOT CAN TAKE THE SPACE A SMALL GRAPH LEAVES. */
   display: flex;
   flex-direction: column;
+  /* THE FOOT COVERS THE ZONE'S LAST LINES, so a card or a list scrolled into
+     view comes to rest above it: two rows of the key, the gap between them and
+     its padding. */
+  scroll-padding-block-end: calc(var(--ig-font-size-small) * var(--ig-line-height) * 2 + var(--ig-space-wide) + var(--ig-space) * 2);
   /* THE OVERLAY'S CONTAINING BLOCK. §17d's panel is positioned against THIS
      zone rather than the workspace, and that is what keeps it off the rail
      without a magic offset: the rail is a different grid area, so an absolutely

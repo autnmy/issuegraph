@@ -548,6 +548,9 @@ export function mountViewer(
       // group would be in `focusOrder` and on no element, which is a keyboard
       // walking into keys the page does not have. See `SceneOptions.detachFooter`.
       detachFooter: false,
+      // THE KEY TOO, for the second of those reasons: the mount places nothing
+      // but the root, so a detached legend would be on no element.
+      detachLegend: false,
       theme: currentOptions.theme ?? theme,
       focused: state.focused,
     });
