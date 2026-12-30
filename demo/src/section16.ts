@@ -19,6 +19,7 @@ import { projectDocument } from './document.ts';
 import { type DemoStateName, hostFacts, runningSince, showsOrder } from './host.ts';
 import { explainDocument } from './order.ts';
 import { SCENARIOS, type ScenarioName, adoptionFor } from './seed.ts';
+import { DARK_THEME } from './theme.ts';
 
 /**
  * The moment the page draws itself at.
@@ -155,6 +156,7 @@ export function renderPanel(id: string, state: PanelState): ReturnType<typeof re
   return renderViewer(panelDocument(id), {
     projection: state.projection,
     compact: state.compact,
+    theme: DARK_THEME,
     // The page performs what the header publishes, so it says so — the viewer
     // draws no control for a host that has not.
     switchable: true,
