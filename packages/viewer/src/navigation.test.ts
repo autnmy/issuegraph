@@ -55,9 +55,9 @@ describe('navigate', () => {
     // The design's rule, made falsifiable: the layout places 104 immediately
     // after 103, and rank order skips it because a together unit is ONE station.
     const scene = graph();
-    // The five subjects the order holds, in rank order, then the outside card the
-    // graph draws and the list does not.
-    assert.deepEqual([...scene.focusOrder], ['102', '101', '103', '105', '106', 'other/repo#7']);
+    // The five subjects the order holds, in rank order, then the outside cards no
+    // sideways step reaches: 103 already goes to 105, so its origin 107 is walked to.
+    assert.deepEqual([...scene.focusOrder], ['102', '101', '103', '105', '106', '107', 'other/repo#7']);
     assert.equal(navigate(scene, at('103'), 'ArrowDown').state.focused, '105');
     assert.equal(scene.focusOrder.includes('104'), false);
   });

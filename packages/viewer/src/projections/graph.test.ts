@@ -1331,14 +1331,15 @@ describe('the graph projection recedes what a selection does not touch', () => {
       host: { running: [{ key: 'n', phase: 'Review', elapsed: '3m' }] },
     };
     const markup = render(interleaved, { selected: 's3' });
-    const space = defaultTheme.metrics['--ig-space'];
+    // A station stands at the middle of its card.
+    const drop = (defaultTheme.metrics['--ig-row-height-dense'] - defaultTheme.metrics['--ig-station-box']) / 2;
     const cardAt = new Map<number, { key: string; recedes: boolean }>();
     for (const tag of tagsWith(markup, 'data-ig-key').filter((candidate) => candidate.startsWith('<li class="ig-rail-row"'))) {
       const y = Number(/--ig-row-y:([-\d.]+)px/.exec(tag)?.[1]);
       cardAt.set(y, { key: /data-ig-key="([^"]*)"/.exec(tag)?.[1] ?? '', recedes: stamped(tag) });
     }
     const stations = [...markup.matchAll(/<span class="ig-spine-station"[^>]*>/g)].map(([tag]) => {
-      const card = cardAt.get(Number(/--ig-station-y:([-\d.]+)px/.exec(tag)?.[1]) - space);
+      const card = cardAt.get(Number(/--ig-station-y:([-\d.]+)px/.exec(tag)?.[1]) - drop);
       assert.ok(card !== undefined, `no card sits beside the station ${tag}`);
       assert.equal(stamped(tag), card.recedes, `the station of ${card.key} disagrees with its card`);
       return [card.key, card.recedes] as const;
@@ -1477,15 +1478,20 @@ describe('the graph projection recedes what a selection does not touch', () => {
 
     // The issue: "The selection value is compared, never written into markup, a selector or the stylesheet."
     // Removing every stamp must give back the bare render with only the other
-    // lines left out (#303: only the selection's own relationships draw), so
-    // the receding render carries no copy of the selection anywhere else.
+    // lines left out (#303: only the selection's own relationships draw) and
+    // their kinds out of the key (#373), so the receding render carries no copy
+    // of the selection anywhere else.
+    const withoutKey = (markup: string): string => markup.replace(/<fieldset class="ig-legend".*?<\/fieldset>/, '');
     const canvas = canvasOf(bare);
     const ownLinesOnly = canvas.replace(/<[a-z]+ [^>]*data-ig-group="([^"]*)"[^>]*\/>/g, (tag, identity: string) =>
       identity === selectedEdge ? tag : '',
     );
     assert.notEqual(ownLinesOnly, canvas, 'no other line was drawn in the bare render, so this proves nothing');
     assert.ok(ownLinesOnly.includes(`data-ig-group="${selectedEdge}"`), 'the selected line itself was left out');
-    assert.equal(receding.replaceAll(' data-recede="true"', ''), bare.replace(canvas, ownLinesOnly));
+    assert.equal(
+      withoutKey(receding).replaceAll(' data-recede="true"', ''),
+      withoutKey(bare).replace(canvas, ownLinesOnly),
+    );
   });
 
   it('recomputes the recede on every render, so a selection leaves no stamp on the next render of the same document', () => {
