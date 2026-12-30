@@ -5,7 +5,7 @@ Releases are recorded here. While the spec is a pre-1.0 draft, drafting churn li
 ## Unreleased
 
 - **`@issuegraph/viewer` `0.31.0`: with every kind of relationship turned off, the graph says so (#378).** **One new sentence; no option, token or command is added.**
-  - A host that cuts the document down to a picked issue and turns every kind off in `SceneOptions.legendSwitch` hands the graph an issue with no relationship. For an issue outside the order the graph then said "No relationships yet, so there is nothing to draw." and "1 issue has no relationships, so it is not drawn"; for a parked one it said "Nothing is in the order yet, so there is nothing to draw." All three were false. It says "Every kind of relationship is turned off. Turn one on below to see its lines.", and the switch stands under it.
+  - A host that cuts the document down to a picked issue and turns every kind off in `SceneOptions.legendSwitch` hands the graph an issue with no relationship. For an issue outside the order the graph then said "No relationships yet, so there is nothing to draw." and "1 issue has no relationships, so it is not drawn"; for a parked one it said "Nothing is in the order yet, so there is nothing to draw." All three were false. It now says, under a host's notice too, "All lines are turned off. Turn on a kind below to see its lines.", and the switch stands under it.
   - **Pinned** in `projections/graph-columns.test.ts` of the viewer and `workspace/neighbourhood.test.ts` of the editor.
 
 - **`@issuegraph/viewer` `0.31.0` and `@issuegraph/editor` `0.51.0`: the workspace's order has one head, and the row being worked is an order row (#366).** **The drawing changes for every caller; no option, token or command is added.**

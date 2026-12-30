@@ -940,12 +940,13 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
   // so it holds no relationship and perhaps no order, and every sentence read
   // off it alone is false (#378). The switch at the foot is what knows why. A
   // column draws no switch, so there is none to point at.
-  const turnedOff =
-    nodeCount === 0 && !layout.compact && everyKindOff(options.legendSwitch)
-      ? 'Every kind of relationship is turned off. Turn one on below to see its lines.'
-      : null;
+  const turnedOff = nodeCount === 0 && !layout.compact && everyKindOff(options.legendSwitch);
 
-  if (statesItsOwnCause(document) && (drawsNothing || nodeCount === 0)) {
+  if (turnedOff) {
+    // BEFORE THE HOST'S NOTICE: it does not explain this, and what is said here
+    // is read off the switch, so it is true whatever the notice says.
+    canvas = emptyState('All lines are turned off. Turn on a kind below to see its lines.');
+  } else if (statesItsOwnCause(document) && (drawsNothing || nodeCount === 0)) {
     // THE HOST'S NOTICE IS THE PANEL'S ONE CAUSE STATEMENT — see `linear.ts`.
     // This arm's sentence is the worse of the two to leave standing: it names
     // RELATIONSHIPS, so an unreadable index or a running import would be
@@ -953,7 +954,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
     // claim about something else entirely and may simply be untrue.
     canvas = null;
   } else if (drawsNothing) {
-    canvas = emptyState(turnedOff ?? 'No relationships yet, so there is nothing to draw.');
+    canvas = emptyState('No relationships yet, so there is nothing to draw.');
   } else if (related.size > CLUSTER_ONLY_BUDGET) {
     diagnostics.push(`graph refused: ${String(related.size)} nodes is past the cluster-only budget of ${String(CLUSTER_ONLY_BUDGET)}`);
     canvas = refusal(document, related, 'clusters');
@@ -967,7 +968,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
     // alone: in the column every off-order endpoint is in the footer and
     // nothing is laid out, so an over-budget document there has no nodes and
     // still refuses — and the refusal, not this sentence, is what it draws.
-    canvas = emptyState(turnedOff ?? 'Nothing is in the order yet, so there is nothing to draw.');
+    canvas = emptyState('Nothing is in the order yet, so there is nothing to draw.');
   } else {
     const edgeLayers: ElementSpec[] = [];
     const off = switchedOff(options.legendSwitch);
@@ -1154,7 +1155,7 @@ export function graphScene(document: NormalizedDocument, rawOptions: GraphOption
       // one-line-each group the list draws, which is also what keeps the two
       // projections showing the same set of issues.
       refused ? null : footerGroup(document, layout, options, navigable.focused, receding),
-      document.isolated.length === 0 || turnedOff !== null
+      document.isolated.length === 0 || turnedOff
         ? null
         : element('p', { class: 'ig-count' }, [
             `${String(document.isolated.length)} ${document.isolated.length === 1 ? 'issue has' : 'issues have'} no relationships, so ${document.isolated.length === 1 ? 'it is' : 'they are'} not drawn`,
