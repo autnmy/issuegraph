@@ -128,6 +128,13 @@ describe('the host-facts port', () => {
     assert.match(graph, /<span class="ig-spine-station" data-fill="filled"[^>]*aria-label="working now"/);
   });
 
+  it('marks the NOW row of a selected issue as an order row is marked (#366)', () => {
+    const marked = /<li class="ig-now-row" data-ig-group="110" aria-current="true">/;
+    assert.match(renderViewer(hostedFixtureDocument, { selected: '110' }).markup, marked);
+    assert.match(renderViewer(hostedFixtureDocument, { selected: ['103', '110'] }).markup, marked);
+    assert.equal(marked.test(renderViewer(hostedFixtureDocument, { selected: '103' }).markup), false);
+  });
+
   it('keeps the NOW row out of the focus order and the navigable set', () => {
     const scene = linearScene(normalizeDocument(hostedFixtureDocument).document);
     assert.equal(scene.focusOrder.includes('110'), false);

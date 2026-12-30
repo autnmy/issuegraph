@@ -1885,6 +1885,8 @@ describe('the workspace splits the host facts between the header and the rail', 
     assert.equal(rail.includes('ig-header'), false, 'the viewer draws a second header under the host’s');
     assert.equal(/data-count="(?:ranked|ready|held)"/.test(rail), false, 'the rail says its counts twice');
     assert.match(rail, /<li class="ig-now-row" data-ig-group="i0003"/);
+    const picked = zones(renderWorkspace(HOSTED, { ...WORDS, selection: { kind: 'issue', key: 'i0003' } }).markup).rail;
+    assert.match(picked, /<li class="ig-now-row" data-ig-group="i0003" aria-current="true"/);
   });
 
   it('draws the adoption pair and the freshness stamp in §17a’s header, and only there', () => {

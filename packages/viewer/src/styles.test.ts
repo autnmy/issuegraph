@@ -1519,8 +1519,18 @@ describe('the legend, the held row, the footer group and issue numbers, as the e
     }
   });
 
+  it('gives the selected row being worked the fill and the edge of a selected order row (#366)', () => {
+    for (const property of ['background-color', 'box-shadow']) {
+      const drawn = declaredOn(viewerStylesheet, ".ig-now-row[aria-current='true']", property, ['.ig-viewer', '.ig-now'])?.value;
+      assert.ok(drawn !== undefined, `the selected row states no ${property}`);
+      assert.equal(drawn, declaredOn(viewerStylesheet, ".ig-slot[aria-current='true']", property, ['.ig-viewer', '.ig-list'])?.value, property);
+    }
+  });
+
   it('never cuts the number of the issue being worked: the words after it end in an ellipsis (#366)', () => {
     const inside = ['.ig-viewer', '.ig-now', '.ig-now-row', '.ig-row-head', '.ig-now-meta'];
+    // A number longer than the row itself still ends at the row's edge.
+    assert.equal(declaredOn(viewerStylesheet, '.ig-now-meta', 'overflow', inside.slice(0, -1))?.value, 'hidden');
     assert.equal(declaredOn(viewerStylesheet, '.ig-id', 'flex', inside)?.value, 'none');
     assert.equal(declaredOn(viewerStylesheet, '.ig-now-clock', 'text-overflow', inside)?.value, 'ellipsis');
     assert.equal(declaredOn(viewerStylesheet, '.ig-now-clock', 'min-width', inside)?.value, '0');
