@@ -24,7 +24,7 @@ const DOTTED: EdgeDrawing = { ...SOLID, dashArray: '1 3' };
 /**
  * A geometry whose chord is VERTICAL, which is the case the companion has to
  * survive: two boxes in one column share an x, so this is the ordinary shape of
- * a spine-to-spine edge rather than a corner case.
+ * a same-column edge rather than a corner case.
  */
 function verticalGeometry(): EdgeGeometry {
   const start: Point = { x: 400, y: 300 };
@@ -35,8 +35,8 @@ function verticalGeometry(): EdgeGeometry {
     start,
     end,
     control,
-    // Two spine cards: both anchors sit on their own box's LEFT bound, which is
-    // what `facingSide` answers on a same-column tie.
+    // Two cards of one column: both anchors sit on the same side of their box,
+    // here the LEFT, as two cards outside the order do.
     startSide: 'left',
     endSide: 'left',
     endAngle: Math.atan2(end.y - control.y, end.x - control.x),
@@ -46,7 +46,7 @@ function verticalGeometry(): EdgeGeometry {
 /**
  * An arc that CROSSES columns, whose two endpoints sit on opposing faces.
  *
- * A gutter card is left by its RIGHT bound and the spine card entered by its
+ * A spine card is left by its RIGHT bound and the outside card entered by its
  * LEFT, so the two ends are cleared in opposite directions. This is the case a
  * single shared direction cannot serve, whichever one it picks.
  */
@@ -351,7 +351,7 @@ describe('a mark is placed by the layer that computed the layout', () => {
   it('puts every mark clear of the CARD it belongs to', () => {
     // THE SIDE IS A FACT ABOUT THE CARD, and three separate attempts to derive
     // it from the LINE were each wrong for some edges. Measured: for an upward
-    // `blocked-by` between two spine cards both anchors sit on the cards' LEFT
+    // `blocked-by` between two cards of one column whose anchors sit on their LEFT
     // bounds, the naive normal points at +x, and the rail — an opaque HTML layer
     // painted after the canvas — hid every mark completely. Drawn and invisible,
     // which is worse than not drawn.
@@ -387,7 +387,7 @@ describe('a mark is placed by the layer that computed the layout', () => {
   });
 
   it('clears each end against ITS OWN card when the two differ', () => {
-    // THE CASE ONE SHARED DIRECTION CANNOT SERVE. A gutter-to-spine arc leaves
+    // THE CASE ONE SHARED DIRECTION CANNOT SERVE. A spine-to-outside arc leaves
     // one box by its right face and enters the other by its left, so a single
     // channel-facing direction clears one chip and drives the other into its
     // card — which is exactly what a same-column-only fix left behind.

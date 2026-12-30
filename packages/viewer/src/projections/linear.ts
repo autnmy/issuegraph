@@ -32,7 +32,6 @@ import {
   hostHeader,
   identity,
   issueNumber,
-  legend,
   notReadyBadge,
   nowRows,
   DUPLICATE_WORD,
@@ -110,7 +109,7 @@ export interface SceneOptions {
    * with the kinds switched off left undrawn, or plain with each kind's count
    * when there is nothing to choose (RULES, Graphs, Dense neighbourhoods). The
    * graph only: the list and the tree draw no lines to switch. Absent, the
-   * legend is the static key.
+   * legend is the static key of the kinds drawn.
    */
   readonly legendSwitch?: LegendSwitch | undefined;
   /**
@@ -171,14 +170,14 @@ export interface SceneOptions {
    */
   readonly frame?: boolean | undefined;
   /**
-   * Dock the legend against the bottom of the container's scrollport instead
-   * of letting it scroll away with the order. Defaults to `false`.
+   * Dock the graph's legend against the bottom of the container's scrollport
+   * instead of letting it scroll away with the drawing. Defaults to `false`.
+   * The list and the tree draw no legend, so they ignore it (#373).
    *
-   * IT IS THE KEY TO THE GRAMMAR, AND IT WAS AT THE BOTTOM OF THE SCROLL. Five
-   * line styles and three station fills are what make every row and every edge
-   * on the surface legible, and in a container tall enough to scroll they sat
-   * below everything they explain — so the one thing a reader consults WHILE
-   * reading was the one thing they had to leave the reading to reach.
+   * IT IS THE KEY TO THE GRAMMAR, AND IT WAS AT THE BOTTOM OF THE SCROLL. In a
+   * container tall enough to scroll, the key sat below every line it explains —
+   * so the one thing a reader consults WHILE reading was the one thing they had
+   * to leave the reading to reach.
    *
    * ONLY A CONTAINER CAN ANSWER THIS, which is why it is an option and not the
    * default. Sticky positions against the nearest scrollport: dropped into a
@@ -198,9 +197,7 @@ export interface SceneOptions {
    *
    * WHERE the dock sits is still the container's: it renders as
    * `data-legend="docked"` with `bottom: 0`, and a container with something
-   * else already pinned to that edge moves it. The grooming workspace does —
-   * its rail footer holds the bottom of that zone — and sets the offset from
-   * the footer it measures rather than from a number either package wrote down.
+   * else already pinned to that edge moves it.
    */
   readonly dockLegend?: boolean | undefined;
   /**
@@ -652,7 +649,7 @@ export function excludedRow(
  * canvas had no column for, or that the order does not place at all (a closed
  * issue, or one the host's order did not read).
  *
- * ONLY THE COMPACT GRAPH PRODUCES ONE. It draws no gutters, so an off-order
+ * ONLY THE COMPACT GRAPH PRODUCES ONE. It draws no outside column, so an off-order
  * relationship endpoint — an open blocker, a closed split origin — has nowhere
  * on the picture to be, and vanishing is not an option: a smaller view must not
  * be a lying one. It takes the same one-line shape as every other footer entry,
@@ -866,10 +863,9 @@ export function linearScene(
             // others. The group's type, box sizing, focus ring and §17j's
             // density block all hang off `.ig-viewer`, so outside the root it
             // needs one to hang off; restating those rules for a second ancestor
-            // would be two sheets for one group. `data-legend` and
-            // `data-ig-condition` are deliberately left off: there is no legend
-            // in here to dock, and the importing outline is drawn once, on the
-            // panel, rather than a second time around its footer.
+            // would be two sheets for one group. `data-ig-condition`
+            // is deliberately left off: the importing outline is drawn once, on
+            // the panel, rather than a second time around its footer.
             class: 'ig-viewer ig-linear',
             'data-frame': options.frame === false ? 'none' : undefined,
             'data-density': options.density,
@@ -889,10 +885,6 @@ export function linearScene(
       // container that declines the frame does not know which projection it
       // was handed.
       'data-frame': options.frame === false ? 'none' : undefined,
-      // See `SceneOptions.dockLegend`; stamped on all three roots, because every
-      // projection draws the same legend and the container's scrollport does not
-      // change with the projection.
-      'data-legend': options.dockLegend === true ? 'docked' : undefined,
       // §17j'S DENSITY, WHERE THE HOST TOOK IT OVER. Absent is the whole
       // default: the stylesheet keys the density block off this attribute's
       // PRESENCE, so a viewer that renders none is decided by the container
@@ -903,11 +895,8 @@ export function linearScene(
     },
     // The host facts first: what the runner is doing and how fresh the mirror
     // is frame the order beneath them. Both are `null` for a host that stated
-    // nothing, and the section then begins at the legend exactly as before.
-    // THE LEGEND IS A FOOTER BAR, WHERE §16b PUTS IT, and it comes last. Above
-    // the rows it was the first thing a reader met — a table of five symbols
-    // before a single row of the thing they came for — and §16a draws no
-    // legend at that position at all.
+    // nothing, and the section then begins at the order.
+    // NO LEGEND (#373): it keys the graph's lines, and a list draws none.
     [
       options.chrome === false
         ? null
@@ -925,9 +914,7 @@ export function linearScene(
       body,
       detached ? null : footer,
       isolatedChip(document.isolated.length),
-      legend(),
-      // LAST, because §16h calls it the panel FOOTER and the legend is a footer
-      // bar. Above it, the line was not the last thing on the panel.
+      // LAST, because §16h calls it the panel FOOTER.
       adoptionNote(document, options.chrome),
     ],
   );

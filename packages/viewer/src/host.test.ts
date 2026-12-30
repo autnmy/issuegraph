@@ -158,13 +158,11 @@ describe('the host-facts port', () => {
       tree,
       /<p class="ig-caveat" data-caveat="disagree"><span class="ig-turn" aria-hidden="true">↳<\/span><span>Using label:P3 \(your mapping\) · frontmatter says <s class="ig-strike">priority: 1<\/s><\/span><\/p>/,
     );
-    // A GRAPH CARD DRAWS THE CHIP AND CARRIES THE SENTENCE ON ITS NAME. The
-    // card grows with its contents now, so the chip fits; the sentence stays on
-    // the label and the tooltip, because the list projection prints it and
-    // §16b's spine card draws a chip.
+    // A GRAPH CARD CARRIES THE SENTENCE ON ITS NAME AND ITS TOOLTIP: its two
+    // lines hold the title, the number and one fact, and the list prints the rest.
     const graph = renderViewer(hostedFixtureDocument, { projection: 'graph' }).markup;
     assert.match(graph, /data-ig-key="103"[^>]*aria-label="[^"]*estimated: query 5/);
-    assert.match(graph, /data-ig-key="103"[^>]*title="estimated: query 5/);
+    assert.match(graph, /data-ig-key="103"[^>]*title="[^"]*estimated: query 5/);
     // AND A NODE THE RAIL DOES NOT LABEL carries it too: a footer (tracker-held)
     // issue has no rail row, so its canvas node is the only mark the graph draws
     // for it — the caveat rides that node's name beside the hold reason.

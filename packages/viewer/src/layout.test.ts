@@ -3,7 +3,6 @@ import { describe, it } from 'node:test';
 
 import { type ViewerDocument, type ViewerEdge, normalizeDocument } from './document.ts';
 import { type TrunkRoute, edgeGeometry, layoutGraph, trunkRoutes } from './layout.ts';
-import { cardBlocks } from './parts.ts';
 import { fixtureDocument } from './testing/fixtures.ts';
 import { defaultTheme, extendTheme } from './theme.ts';
 
@@ -48,7 +47,7 @@ describe('layoutGraph', () => {
     // the fixture's partner, is exactly that case.
     const layout = laidOut();
     // `105` is tracker-held in the fixture, so it earns no rank and is not on
-    // the spine at all — see the gutter rule below.
+    // the spine at all — see the outside rule below.
     assert.deepEqual([...layout.spineOrder], ['102', '101', '103']);
     for (const key of layout.spineOrder) {
       assert.equal(layout.nodes.get(key)?.column, 'spine');
@@ -75,7 +74,7 @@ describe('layoutGraph', () => {
   it('sets the spine line where the stations are centred, spanning them and no further', () => {
     // §16c's whole argument turns on sequence having a channel of its own — one
     // vertical line to read down. A line running the full height of the canvas
-    // would imply order where the gutters sit; one absent entirely leaves the
+    // would imply order beside the outside column; one absent entirely leaves the
     // picture a column of rectangles, which is what the alternatives were
     // rejected for.
     const layout = laidOut();
@@ -92,41 +91,38 @@ describe('layoutGraph', () => {
     assert.equal(layout.spineBottom, last.y + last.height);
   });
 
-  it('gives a card the height its own contents need, never a fixed row height', () => {
-    // The truncation this pass exists to remove came from the other choice: a
-    // fixed-height box, a title fitted to it, and an ellipsis. A unit card lists
-    // two issues and cannot be the height of a card that lists one.
+  it('gives a unit’s card one row more for each member it lists, and one issue the height of a row', () => {
     const layout = laidOut();
     const unit = layout.nodes.get('103');
     const plain = layout.nodes.get('101');
     assert.ok(unit !== undefined && plain !== undefined);
+    assert.equal(plain.height, defaultTheme.metrics['--ig-row-height-dense']);
     assert.ok(unit.height > plain.height, 'a two-member unit is no taller than a single row');
   });
 
-  it('aligns a gutter card with the spine row it explains', () => {
-    // Stacking the gutters from the top independently drew a blocker beside an
-    // unrelated rank and its arc across every card in between — and the arcs
-    // then crossed the spine, which is the one thing this layout exists to
-    // prevent.
+  it('aligns an outside card with the spine row it explains', () => {
+    // Stacking the outside column from the top drew a blocker beside an
+    // unrelated rank and its line down past every card in between.
     const layout = laidOut();
     // `105` is serialize-with `103`, and `103` is the fixture's rank 2.
-    assert.equal(layout.nodes.get('105')?.column, 'left');
+    assert.equal(layout.nodes.get('105')?.column, 'outside');
     assert.equal(layout.nodes.get('105')?.y, layout.nodes.get('103')?.y);
-    // `107` is the closed origin `103` was split from, so it sits beside it.
-    assert.equal(layout.nodes.get('107')?.column, 'right');
-    assert.equal(layout.nodes.get('107')?.y, layout.nodes.get('103')?.y);
+    // `107` is the closed origin `103` was split from, so it is the next card down.
+    const above = layout.nodes.get('105');
+    assert.ok(above !== undefined);
+    assert.equal(layout.nodes.get('107')?.column, 'outside');
+    assert.equal(layout.nodes.get('107')?.y, above.y + above.height + defaultTheme.metrics['--ig-space-loose']);
   });
 
-  it('sends a runner-held slot to the gutter when it explains a rank, and to the footer otherwise', () => {
-    // §16b's left column heading is the test: "Explains the order". A parked
-    // issue that blocks a ranked one answers "why isn't my P1 running", so it is
+  it('sets a runner-held slot beside the order when it explains a rank, and in the footer otherwise', () => {
+    // A parked issue that blocks a ranked one answers "why isn't my P1 running", so it is
     // drawn beside the spine; one that blocks nothing on the spine explains
     // nothing about it and belongs in the footer group with the duplicates.
     // Drawing either ON the spine gave it a position in a sequence it is not
     // part of, with a dash where its number should be.
     const layout = laidOut();
     assert.equal(layout.spineOrder.includes('105'), false);
-    assert.equal(layout.nodes.get('105')?.column, 'left');
+    assert.equal(layout.nodes.get('105')?.column, 'outside');
     assert.deepEqual([...layout.footer], []);
   });
 
@@ -164,10 +160,10 @@ describe('layoutGraph', () => {
     assert.deepEqual([...layout.footer], [], 'it kept a footer row as well as its station');
   });
 
-  it('aligns a gutter UNIT through the member that touches the spine', () => {
+  it('aligns an outside UNIT through the member that touches the spine', () => {
     // Three passes ask the same question about a unit — does it touch the
     // spine, where does it sit, what is beside it — and this one asked it of
-    // the LEAD alone. A tracker-held unit reaches the gutter precisely because
+    // the LEAD alone. A tracker-held unit stands outside precisely because
     // a NON-LEAD member blocks a ranked row, so the lookup found nothing,
     // dropped the card at the fallback top row, and drew the long cross-row arc
     // this placement pass exists to prevent.
@@ -200,7 +196,7 @@ describe('layoutGraph', () => {
     });
     const layout = layoutGraph(document, defaultTheme);
 
-    assert.equal(layout.nodes.get('u')?.column, 'left');
+    assert.equal(layout.nodes.get('u')?.column, 'outside');
     assert.equal(
       layout.nodes.get('u')?.y,
       layout.nodes.get('r2')?.y,
@@ -208,81 +204,9 @@ describe('layoutGraph', () => {
     );
   });
 
-  it('puts a held card\u2019s reason word in its priority\u2019s place (q336)', () => {
-    // issue-graph b699f1d draws an off-order node as "#2210 Parked": the
-    // tracker's own label for the hold, muted, and no priority tag beside it
-    // (RULES 5b5f1cc: it "shows its reason in the priority's place").
-    const { document } = normalizeDocument({
-      issues: [
-        { key: 'parked', title: 'Parked work', open: true, priority: 2 },
-        { key: 'other', title: 'Other', open: true, priority: 2 },
-      ],
-      edges: [{ field: 'blocked-by', from: 'other', to: 'parked' }],
-      order: {
-        slots: [
-          {
-            rank: null,
-            lead: 'parked',
-            members: ['parked'],
-            ready: false,
-            holds: [{ family: 'tracker', reason: 'parked by its owner', label: 'Parked' }],
-          },
-          { rank: 1, lead: 'other', members: ['other'], ready: true, holds: [] },
-        ],
-        excluded: [],
-      },
-      cycles: [],
-    });
-    const badges = cardBlocks(document, 'parked', ['parked'], false).find((block) => block.kind === 'badges');
-    assert.ok(badges?.kind === 'badges', 'the held card describes no reason word');
-    assert.deepEqual(badges.texts, ['Parked'], 'the held card should carry its reason alone');
-  });
-
-  it('words an excluded duplicate\u2019s card "Duplicate", as its footer row does', () => {
-    const { document } = normalizeDocument({
-      issues: [
-        { key: 'dup', title: 'The duplicate', open: true, priority: 2 },
-        { key: 'canon', title: 'The original', open: true, priority: 2 },
-      ],
-      edges: [{ field: 'duplicate-of', from: 'dup', to: 'canon' }],
-      order: {
-        slots: [{ rank: 1, lead: 'canon', members: ['canon'], ready: true, holds: [] }],
-        excluded: [{ key: 'dup', canonical: 'canon', reason: 'duplicate-of' }],
-      },
-      cycles: [],
-    });
-    const badges = cardBlocks(document, 'dup', ['dup'], false).find((block) => block.kind === 'badges');
-    assert.ok(badges?.kind === 'badges', 'the duplicate card describes no tag');
-    assert.deepEqual(badges.texts, ['Duplicate']);
-  });
-
-  it('describes a graph card as its title, number and priority only, however many relationships it has (#303)', () => {
-    // RULES, Graphs, Dense neighbourhoods: "A node never lists its
-    // relationships: its title, number and priority only." A hub with seventeen
-    // blockers is described, and so measured, exactly like an issue with none.
-    const blockers = Array.from({ length: 17 }, (_, index) => `b${String(index)}`);
-    const { document } = normalizeDocument({
-      issues: [
-        { key: 'hub', title: 'Hub', open: true, priority: 2, provenance: { kind: 'declared-tier', priority: 2 } },
-        ...blockers.map((key) => ({ key, title: `Blocker ${key}`, open: true, priority: 2 })),
-      ],
-      edges: blockers.map((to): ViewerEdge => ({ field: 'blocked-by', from: 'hub', to })),
-      order: { slots: [{ rank: 1, lead: 'hub', members: ['hub'], ready: true, holds: [] }], excluded: [] },
-      cycles: [],
-    });
-    assert.equal(document.edgesOf.get('hub')?.length, 17, 'the hub does not have seventeen relationships to leave out');
-    const blocks = cardBlocks(document, 'hub', ['hub'], false);
-    assert.deepEqual(
-      blocks.map((block) => block.kind),
-      ['head', 'badges'],
-      'the card describes more, or less, than its head and its priority',
-    );
-    const badges = blocks.find((block) => block.kind === 'badges');
-    assert.deepEqual(badges?.kind === 'badges' ? badges.texts : [], ['P2'], 'the card carries a chip besides its priority');
-  });
-  it('aligns a gutter card with an unslotted NOW station, not just with a slot', () => {
+  it('aligns an outside card with an unslotted NOW station, not just with a slot', () => {
     // `partnerY` searched `order.slots` alone, and an unslotted running job has
-    // a spine box of its own — it IS the NOW station. So a gutter card
+    // a spine box of its own — it IS the NOW station. So an outside card
     // explaining the SECOND of two running jobs could not resolve it, fell back
     // beside the first row, and drew exactly the cross-row arc this placement
     // pass exists to prevent.
@@ -305,21 +229,20 @@ describe('layoutGraph', () => {
     const layout = layoutGraph(document, defaultTheme);
 
     assert.deepEqual([...layout.spineOrder], ['n1', 'n2']);
-    assert.equal(layout.nodes.get('g')?.column, 'left');
+    assert.equal(layout.nodes.get('g')?.column, 'outside');
     assert.equal(
       layout.nodes.get('g')?.y,
       layout.nodes.get('n2')?.y,
-      'the gutter card lined up with the wrong running job',
+      'the outside card lined up with the wrong running job',
     );
   });
 
-  it('keeps an unslotted NOW node off the gutters, however many edges touch it', () => {
+  it('keeps an unslotted NOW node out of the outside column, however many edges touch it', () => {
     // A running job with no slot is placed as the NOW station and is therefore
-    // absent from the slot membership the gutter pass skips — so an edge
-    // touching it sent it to a gutter as well. In the expanded graph the gutter
-    // box then OVERWROTE the spine one and the NOW marker vanished; in compact
-    // mode, where the gutters are not drawn, it appeared as a card AND as a
-    // footer row. Both are the same fault: one key, two boxes.
+    // absent from the slot membership the outside pass skips — so an edge
+    // touching it gave it a second box there, which overwrote the spine one and
+    // lost the NOW marker, or in compact mode a card AND a footer row. Both are
+    // the same fault: one key, two boxes.
     const running: ViewerDocument = {
       issues: [
         { key: 'n', title: 'Running, in no slot', open: true, priority: 2 },
@@ -336,21 +259,21 @@ describe('layoutGraph', () => {
     const { document } = normalizeDocument(running);
 
     const wide = layoutGraph(document, defaultTheme);
-    assert.equal(wide.nodes.get('n')?.column, 'spine', 'the NOW node was moved into a gutter');
-    assert.equal(wide.nodes.get('n')?.now, true, 'the gutter pass overwrote the NOW marker');
+    assert.equal(wide.nodes.get('n')?.column, 'spine', 'the NOW node was moved outside the order');
+    assert.equal(wide.nodes.get('n')?.now, true, 'the outside pass overwrote the NOW marker');
 
     const column = layoutGraph(document, defaultTheme, true);
     assert.equal(column.nodes.get('n')?.now, true);
     assert.equal(column.footer.includes('n'), false, 'the NOW node is a card AND a footer row');
   });
 
-  it('marks the UNIT when the running job is a partner, and sizes a gutter unit whole', () => {
+  it('marks the UNIT when the running job is a partner, and sizes an outside unit whole', () => {
     // Two rules that both read a slot through its lead alone. A together unit
     // is ONE card, so a running partner marks that card rather than taking a
     // station the projection has no room for; and a tracker-held unit that
-    // lands in the gutter is drawn with its pill, its enclosure and every
-    // member, so sizing it as a single issue put the next gutter card on top of
-    // the difference.
+    // stands outside the order is drawn with its pill, its enclosure and every
+    // member, so sizing it as a single issue put the next card on top of the
+    // difference.
     const held = (members: readonly string[]): ViewerDocument => ({
       issues: [
         { key: 'r', title: 'Ranked', open: true, priority: 2 },
@@ -378,31 +301,27 @@ describe('layoutGraph', () => {
     });
     const unit = layoutGraph(normalizeDocument(held(['u', 'p'])).document, defaultTheme).nodes.get('u');
 
-    // It EXPLAINS the order — through its partner — so it is a gutter card
+    // It EXPLAINS the order — through its partner — so it is an outside card
     // rather than a footer row.
-    assert.equal(unit?.column, 'left', 'a unit that blocks through its partner went to the footer');
+    assert.equal(unit?.column, 'outside', 'a unit that blocks through its partner went to the footer');
     // AND IT IS SIZED FOR WHAT `nodeCard` DRAWS THERE: the unit pill, and an
-    // enclosure holding a title and an identity for each member. Passing the
-    // lead alone reserved a single issue's height for all of that, and the next
-    // gutter card was placed on top of the difference. Asserted as the floor the
-    // markup needs rather than against a sibling, because the only sibling with
-    // the same width would be another unit.
+    // enclosure holding a title and an identity for each member. Asserted as the
+    // floor the markup needs rather than against a sibling, because the only
+    // sibling with the same height would be another unit.
     assert.ok(unit !== undefined);
-    const line = defaultTheme.metrics['--ig-card-line'];
-    const floor =
-      defaultTheme.metrics['--ig-space'] * 2 +
-      line +
-      defaultTheme.metrics['--ig-space-tight'] +
-      2 * (defaultTheme.metrics['--ig-space-snug'] * 2 + 2 * line);
+    const { metrics } = defaultTheme;
+    const member =
+      metrics['--ig-space-snug'] * 2 + metrics['--ig-row-title-line'] + metrics['--ig-space-micro'] + metrics['--ig-row-meta-line'];
+    const floor = metrics['--ig-space-snug'] * 2 + metrics['--ig-row-meta-line'] + metrics['--ig-space-tight'] + 2 * member;
     assert.ok(
       unit.height >= floor,
       `${String(unit.height)}px reserved for a two-member unit needing ${String(floor)}px`,
     );
   });
 
-  it('drops the gutters and the arcs in the column, keeping the spine identical', () => {
-    // §16b: at a settings column's width the arcs and both gutters cannot be
-    // drawn legibly, so in-column is a spine-only preview with an expand
+  it('drops the outside column and the arcs in the column preview, keeping the spine identical', () => {
+    // §16b: at a settings column's width the arcs and the cards outside the
+    // order cannot be drawn legibly, so in-column is a spine-only preview with an expand
     // affordance — NOT the same picture squeezed.
     const { document } = normalizeDocument(fixtureDocument);
     const wide = layoutGraph(document, defaultTheme);
@@ -412,31 +331,27 @@ describe('layoutGraph', () => {
     assert.ok(column.width < wide.width);
     for (const box of column.nodes.values()) assert.equal(box.column, 'spine');
     assert.deepEqual([...column.spineOrder], [...wide.spineOrder]);
-    // Nothing is hidden: what the gutters would have held joins the footer
+    // Nothing is hidden: what the outside column would have held joins the footer
     // group, which the projection renders beneath the stage.
     for (const key of ['105', 'other/repo#7', '106', '107']) {
       assert.ok(column.footer.includes(key), `${key} vanished in the column`);
     }
   });
 
-  it('puts an open blocker outside the order in the left gutter', () => {
-    assert.equal(laidOut().nodes.get('other/repo#7')?.column, 'left');
+  it('sets an open blocker, a duplicate and a closed split origin in the one outside column', () => {
+    const layout = laidOut();
+    const [first, ...others] = ['other/repo#7', '106', '107'].map((key) => layout.nodes.get(key));
+    assert.equal(first?.column, 'outside');
+    for (const box of others) assert.deepEqual([box?.column, box?.x], ['outside', first?.x]);
   });
 
-  it('puts a duplicate and a closed split origin in the right gutter', () => {
+  it('leaves a free channel between the columns, 48 wide', () => {
     const layout = laidOut();
-    assert.equal(layout.nodes.get('106')?.column, 'right');
-    assert.equal(layout.nodes.get('107')?.column, 'right');
-  });
-
-  it('leaves free channels between the columns', () => {
-    const layout = laidOut();
-    const columns = [...layout.nodes.values()];
-    const occupies = (x: number): boolean =>
-      columns.some((box) => x > box.x && x < box.x + box.width);
-
-    assert.equal(occupies(layout.leftChannel), false, 'the left channel is occupied');
-    assert.equal(occupies(layout.rightChannel), false, 'the right channel is occupied');
+    const { from, width } = layout.channel;
+    assert.equal(width, 48);
+    for (const box of layout.nodes.values()) {
+      assert.ok(box.x + box.width <= from || box.x >= from + width, `${box.key} stands in the channel`);
+    }
   });
 
   it('reserves the room the focus ring reaches, not just the enclosure', () => {
@@ -471,7 +386,7 @@ describe('layoutGraph', () => {
   it('moves every coordinate when the theme changes its geometry', () => {
     // The single-sourcing claim: geometry is theme data, so retheming moves the
     // drawing and the stylesheet together rather than only one of them.
-    const taller = extendTheme(defaultTheme, { metrics: { '--ig-card-line': 36 } });
+    const taller = extendTheme(defaultTheme, { metrics: { '--ig-row-height-dense': 72 } });
     const base = laidOut();
     const other = layoutGraph(normalizeDocument(fixtureDocument).document, taller);
 
@@ -517,10 +432,9 @@ describe('edgeGeometry', () => {
   });
 
   it('leaves and enters on the bound FACING the other node', () => {
-    // Deciding the side from a box's own column alone put every spine endpoint
-    // on the LEFT bound — so an arc to the right gutter left the spine on its
-    // far side and had to cross the node to reach its own terminal, occluding
-    // exactly the marker the colour-blind-safety claim depends on.
+    // An endpoint on the far bound makes its line cross the card to reach its own
+    // terminal, occluding exactly the marker the colour-blind-safety claim
+    // depends on.
     const { document } = normalizeDocument(fixtureDocument);
     const layout = layoutGraph(document, defaultTheme);
 
@@ -530,7 +444,7 @@ describe('edgeGeometry', () => {
       const from = layout.nodes.get(stationOf(document, edge.from));
       const to = layout.nodes.get(stationOf(document, edge.to));
       assert.ok(geometry !== null && from !== undefined && to !== undefined);
-      if (from.x === to.x) continue; // same column: the design bows left, tested below
+      if (from.x === to.x) continue; // same column: it faces the channel, tested below
 
       const fromFacesRight = to.x > from.x;
       assert.equal(
@@ -546,29 +460,29 @@ describe('edgeGeometry', () => {
     }
   });
 
-  it('bows two spine nodes to the LEFT, which is the design rule for a tie', () => {
+  it('joins two cards of the order on their right side, clear of the stations', () => {
     const layout = laidOut();
     const geometry = edgeGeometry(layout, { field: 'blocked-by', from: '101', to: '102' });
     const from = layout.nodes.get('101');
 
     assert.ok(geometry !== null && from !== undefined);
-    assert.equal(geometry.start.x, from.x);
+    assert.equal(geometry.start.x, from.x + from.width);
+    assert.equal(geometry.startSide, 'right');
+    assert.equal(geometry.endSide, 'right');
   });
 
-  it('routes a spine-to-spine arc through the left channel', () => {
-    const layout = laidOut();
-    const geometry = edgeGeometry(layout, { field: 'blocked-by', from: '101', to: '102' });
+  it('bends every line inside the one channel', () => {
+    const { document } = normalizeDocument(fixtureDocument);
+    const layout = layoutGraph(document, defaultTheme);
+    const { from, width } = layout.channel;
 
-    assert.ok(geometry !== null);
-    assert.match(geometry.d, new RegExp(`Q ${layout.leftChannel.toFixed(2)} `));
-  });
-
-  it('routes an arc touching the right gutter through the right channel', () => {
-    const layout = laidOut();
-    const geometry = edgeGeometry(layout, { field: 'duplicate-of', from: '106', to: '105' });
-
-    assert.ok(geometry !== null);
-    assert.match(geometry.d, new RegExp(`Q ${layout.rightChannel.toFixed(2)} `));
+    for (const edge of document.edges) {
+      const geometry = edgeGeometry(layout, edge);
+      if (geometry === null) continue;
+      const { x } = geometry.control;
+      assert.ok(x > from && x < from + width, `${edge.from} -> ${edge.to} bends at ${String(x)}, outside the channel`);
+      assert.match(geometry.d, new RegExp(`Q ${x.toFixed(2)} `));
+    }
   });
 
   it('orients the terminal along the path tangent rather than a fixed angle', () => {
@@ -581,11 +495,8 @@ describe('edgeGeometry', () => {
   });
 
   it('faces the channel when two nodes share a column', () => {
-    // "Face the other node" says nothing about a tie, and defaulting LEFT was
-    // right for the spine only by coincidence — the left channel happens to sit
-    // left of it. For two LEFT-GUTTER nodes the same channel is on their right,
-    // so the default sent both endpoints out of the canvas and dragged the path
-    // back across the boxes.
+    // Two outside cards stand right of the channel, so their line leaves and
+    // enters on the left; on the right it would run out of the canvas.
     const { document } = normalizeDocument({
       issues: [
         { key: 'p', title: 'Outside one', open: true, priority: 2 },
@@ -601,19 +512,10 @@ describe('edgeGeometry', () => {
     const to = layout.nodes.get('q');
 
     assert.ok(geometry !== null && from !== undefined && to !== undefined);
-    assert.equal(from.column, 'left');
-    assert.equal(to.column, 'left');
-    assert.equal(geometry.start.x, from.x + from.width, 'left it on the far side from the channel');
-    assert.equal(geometry.end.x, to.x + to.width, 'entered it on the far side from the channel');
-  });
-
-  it('still bows two spine nodes to the left, which is that rule as an instance', () => {
-    const layout = laidOut();
-    const geometry = edgeGeometry(layout, { field: 'blocked-by', from: '101', to: '102' });
-    const from = layout.nodes.get('101');
-
-    assert.ok(geometry !== null && from !== undefined);
-    assert.equal(geometry.start.x, from.x);
+    assert.equal(from.column, 'outside');
+    assert.equal(to.column, 'outside');
+    assert.equal(geometry.start.x, from.x, 'left it on the far side from the channel');
+    assert.equal(geometry.end.x, to.x, 'entered it on the far side from the channel');
   });
 
   it('refuses rather than guesses when a node has no box', () => {
@@ -623,8 +525,8 @@ describe('edgeGeometry', () => {
 });
 
 describe('trunkRoutes', () => {
-  // h is ranked between a1 and a2; g is an open blocker off the order, so the
-  // left gutter; d is a duplicate of g the order excludes, so the right gutter.
+  // h is ranked between a1 and a2; g is an open blocker off the order and d is a
+  // duplicate of g the order excludes, so both stand in the outside column.
   const slot = (rank: number, key: string) => ({ rank, lead: key, members: [key], ready: true, holds: [] });
   const input: ViewerDocument = {
     issues: ['a1', 'h', 'a2', 'g', 'd'].map((key) => ({ key, title: `Issue ${key}`, open: true, priority: 2 })),
@@ -645,23 +547,49 @@ describe('trunkRoutes', () => {
   const into: ViewerEdge = { field: 'blocked-by', from: 'a1', to: 'h' };
   const outOf: ViewerEdge = { field: 'blocked-by', from: 'h', to: 'a2' };
 
-  it('closes trunks up evenly when a channel holds more than fit at --ig-space-wide', () => {
-    // A 60 gutter leaves a 30 channel: two trunks at 20 would run the second
-    // into the right gutter's cards, so they take 10 each.
-    const theme = extendTheme(defaultTheme, { metrics: { '--ig-gutter-width': 60 } });
-    const layout = layoutGraph(document, theme);
-    const from = layout.columnX.spine + theme.metrics['--ig-spine-width'];
-    const xs = trunkRoutes(layout, 'h', [into, outOf], theme).map((route) => route?.geometry.control.x);
-    assert.deepEqual(xs, [from + 10, from + 20]);
-    assert.ok(from + 20 < layout.columnX.right, 'the last trunk reached the next column');
+  it('closes trunks up evenly when the channel holds more than fit at --ig-space-wide', () => {
+    // Two fit the 48 at 20 apart. A third at that step would run into the
+    // outside column's cards, so the three take 12 each.
+    const layout = layoutGraph(document, defaultTheme);
+    const { from, width } = layout.channel;
+    const across = (edges: readonly ViewerEdge[]): readonly (number | undefined)[] =>
+      trunkRoutes(layout, 'h', edges, defaultTheme).map((route) => route?.geometry.control.x);
+    assert.deepEqual(across([into, outOf]), [from + 20, from + 40]);
+    assert.deepEqual(across([into, outOf, { field: 'serialize-with', from: 'h', to: 'a2' }]), [from + 12, from + 24, from + 36]);
+    assert.equal(width, 48);
   });
 
-  it('keeps the arc for a pair of gutters, an edge off the selection, and the column preview', () => {
+  it('closes stubs up on a card too short for them, so each still meets its side', () => {
     const layout = layoutGraph(document, defaultTheme);
-    // g's duplicate is across the spine from it: no channel joins them.
-    assert.deepEqual(trunkRoutes(layout, 'g', [{ field: 'duplicate-of', from: 'd', to: 'g' }], defaultTheme), [null]);
+    const hub = layout.nodes.get('h');
+    assert.ok(hub !== undefined);
+    // Three kinds into h: at 10 apart the third would meet it 30 above its
+    // centre, and a card is 56 tall.
+    const routes = trunkRoutes(
+      layout,
+      'h',
+      [into, { field: 'duplicate-of', from: 'd', to: 'h' }, { field: 'decomposed-from', from: 'a2', to: 'h' }],
+      defaultTheme,
+    );
+    const stubs = routes.map((route) => route?.geometry.end.y ?? Number.NaN);
+    assert.equal(new Set(stubs).size, 3, 'two kinds share a stub');
+    for (const y of stubs) assert.ok(y > hub.y && y < hub.y + hub.height, `a stub at ${String(y)} misses the card`);
+  });
+
+  it('keeps the arc for an edge off the selection, and draws none in the column preview', () => {
+    const layout = layoutGraph(document, defaultTheme);
     assert.deepEqual(trunkRoutes(layout, 'h', [{ field: 'blocked-by', from: 'g', to: 'a2' }], defaultTheme), [null]);
     assert.deepEqual(trunkRoutes(layoutGraph(document, defaultTheme, true), 'h', [into], defaultTheme), [null]);
+  });
+
+  it('routes two outside cards through the same channel, from their left sides', () => {
+    const layout = layoutGraph(document, defaultTheme);
+    const [route] = trunkRoutes(layout, 'g', [{ field: 'duplicate-of', from: 'd', to: 'g' }], defaultTheme);
+    const outside = layout.nodes.get('g');
+    assert.ok(route !== null && route !== undefined && outside !== undefined);
+    assert.equal(route.geometry.start.x, outside.x);
+    assert.equal(route.geometry.end.x, outside.x);
+    assert.equal(route.geometry.control.x, layout.channel.from + 20);
   });
 
   it('orients each route as drawn, its terminal where the edge points', () => {

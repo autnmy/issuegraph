@@ -51,7 +51,7 @@ function row(markup: string, key: string): string {
   return markup.slice(open);
 }
 
-/** Only the relationship BADGES on a row — never a legend sample's own line. */
+/** The relationship badges on a row. */
 function edgeBadgesIn(markup: string): readonly string[] {
   return markup.match(/class="ig-badge" data-edge="/g) ?? [];
 }
@@ -280,12 +280,6 @@ describe('the linear projection', () => {
     // render too.
     const count = 400;
     const markup = render(denseRowDocument(count));
-    // COUNTED ON THE BADGE CLASS. The legend draws a SAMPLE of each edge now —
-    // the real line, at the real dash and terminal, because the claim this
-    // package makes is that hue is one of four channels and five outlined chips
-    // showed neither of the other two. Those samples carry `data-edge` on the
-    // path and the marker, so a bare attribute count reads the legend as
-    // badges.
     const badges = edgeBadgesIn(markup).length;
 
     assert.equal(badges, ROW_RELATIONSHIPS + count);
@@ -561,7 +555,7 @@ describe('the linear projection, with the footer detached', () => {
   it('wraps the group in the root class and the attributes its rules read, and no others', () => {
     // The group's type, box sizing, focus ring and §17j's density block hang
     // off `.ig-viewer`; outside the root it needs one to hang off.
-    const scene = linearScene(document, { detachFooter: true, frame: false, density: 'dense', dockLegend: true });
+    const scene = linearScene(document, { detachFooter: true, frame: false, density: 'dense' });
     assert.ok(scene.footer !== null);
     const footer = renderMarkup(scene.footer);
     const wrapper = footer.slice(0, footer.indexOf('>') + 1);
@@ -570,8 +564,7 @@ describe('the linear projection, with the footer detached', () => {
     assert.match(wrapper, /data-frame="none"/);
     assert.match(wrapper, /data-density="dense"/);
     assert.match(wrapper, /data-ig-detached="footer"/);
-    // No legend lives in here to dock, and the importing outline is the panel's.
-    assert.equal(/data-legend=/.test(wrapper), false);
+    // The importing outline is the panel's.
     assert.equal(/data-ig-condition=/.test(wrapper), false);
   });
 

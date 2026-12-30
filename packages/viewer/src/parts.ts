@@ -309,7 +309,7 @@ function raiseOf(notation: string): { readonly from: string; readonly to: string
  * THE BOARD'S OWN WORDS AND ITS OWN SHAPE: one tag holding the priority the
  * row has now, and the priority it was raised from as a second condition,
  * muted text after it. It is a `.ig-badge` like the relationships, so the
- * badge row, the drop order and the graph's chip packer treat it as one more
+ * badge row, the drop order and the overflow count treat it as one more
  * chip; `data-raise` carries the old priority and is what the sheet sets as
  * muted text.
  */
@@ -886,7 +886,7 @@ export function unitBlock(document: NormalizedDocument, slot: ViewerSlot): Eleme
  * IN SENTENCE CASE IN THE WORDS, because the stylesheet no longer capitalises
  * them (#288): the export draws "One unit · 2 issues" as a plain label, and an
  * uppercase transform was the only thing that made the lower-case words read
- * as a heading. The card's banner draws the same label.
+ * as a heading. The unit's card draws the same label.
  *
  * NO GLYPH AND NO NOTE (#293). The export's label is those words alone, with
  * no `⧉` before them and no "Worked together" beside them: the enclosure
@@ -908,11 +908,6 @@ export function unitPill(members: number): ElementSpec {
     element('span', { class: 'ig-unit-num' }, [String(members)]),
     ' issues',
   ]);
-}
-
-/** The unit label's text, which the layout measures: read off {@link unitPill}, so the two cannot drift. */
-function unitLabel(members: number): string {
-  return textOf(unitPill(members));
 }
 
 /**
@@ -1222,50 +1217,6 @@ export function edgeBadgeList(
   return badges;
 }
 
-/** Every string inside one spec, concatenated — what a reader sees on it. */
-function textOf(spec: ElementSpec): string {
-  let text = '';
-  for (const child of spec.children ?? []) {
-    if (child === null || child === undefined) continue;
-    text += typeof child === 'string' ? child : textOf(child);
-  }
-  return text;
-}
-
-/**
- * One block of a canvas card, described rather than drawn.
- *
- * THIS EXISTS BECAUSE THE SAME DEFECT ARRIVED FOUR TIMES. A card's height is
- * COUNTED by the layout before anything renders — the projection is pure and
- * positions every card absolutely — while the card's contents are BUILT by the
- * projection. Two functions, one shape, and nothing tying them together: every
- * block added to the card had to be remembered in the height rule, and four
- * times running it was not. The badge row wrapped and was charged one line; a
- * unit in the gutter was sized as a single issue; the unit branch returned
- * before the notes; the NOW banner was added with no allowance at all. Each
- * time the card overran its box, the next card was drawn over the overflow, and
- * the arcs stayed anchored to geometry nobody drew.
- *
- * So the CARD IS DESCRIBED ONCE, here, and both readers consume the
- * description: {@link cardText} counts it, and the graph projection renders it.
- * A block added to this list reaches the height rule by construction. That is
- * the property, and it is why this is a shape and not a second helper.
- */
-export type CardBlock =
-  /** §16b's NOW banner, or a unit's own pill: one line of chips. */
-  | { readonly kind: 'banner'; readonly mark: string; readonly note: string }
-  /** A title over its identity — the two-line pair every row draws. */
-  | { readonly kind: 'head'; readonly key: string }
-  /** A unit's enclosure: one title-and-identity pair per member. */
-  | { readonly kind: 'unit'; readonly members: readonly string[] }
-  /**
-   * The priority tag, and a held card's reason word. A node carries its title,
-   * number and priority only (RULES, Graphs, Dense neighbourhoods): its
-   * relationships are the selection's lines and the Inspector's list, and an
-   * order row counts them.
-   */
-  | { readonly kind: 'badges'; readonly texts: readonly string[] };
-
 /** The word an excluded duplicate is tagged with, on its card and its footer row (#296). */
 export const DUPLICATE_WORD = 'Duplicate';
 
@@ -1286,77 +1237,6 @@ export function heldReason(document: NormalizedDocument, key: string): string | 
   return labelled?.label ?? (excluded ? DUPLICATE_WORD : null);
 }
 
-/**
- * Everything one canvas card draws, in the order it draws it: its title, number
- * and priority, and a unit's or a running job's mark. Why a card is held is its
- * tooltip and its accessible name, and the Inspector's to list.
- */
-export function cardBlocks(
-  document: NormalizedDocument,
-  key: string,
-  members: readonly string[],
-  now: boolean,
-): readonly CardBlock[] {
-  // THE INDEX, NOT A SCAN. This runs twice per card — once when the layout
-  // measures it and once when the graph draws it — so a `find` over the order
-  // here was two full scans per node; see `NormalizedDocument.slotByLead`.
-  const slot = document.slotByLead.get(key);
-  const issue = document.byKey.get(key);
-  const blocks: CardBlock[] = [];
-
-  if (now) {
-    const job = document.host.running.find((candidate) => members.includes(candidate.key));
-    blocks.push({
-      kind: 'banner',
-      mark: 'now',
-      note: job === undefined ? '' : `${job.phase} · ${job.elapsed}`,
-    });
-  }
-
-  if (members.length > 1 && slot !== undefined) {
-    blocks.push({
-      kind: 'banner',
-      mark: unitLabel(members.length),
-      note: '',
-    });
-    blocks.push({ kind: 'unit', members });
-  } else {
-    blocks.push({ kind: 'head', key });
-  }
-
-  // THE REASON TAKES THE PRIORITY'S PLACE: one tag, never both.
-  const priority = cardPriorityBadge(issue);
-  const tag = heldReason(document, key) ?? (priority === null ? null : textOf(priority));
-  if (tag !== null) blocks.push({ kind: 'badges', texts: [tag] });
-  return blocks;
-}
-
-/**
- * The text runs one block puts on the card, each of which the layout wraps and
- * counts as one or more lines.
- *
- * A `head` is a title AND an identity, and a `unit` is that pair per member —
- * so the count is per RUN rather than per block, which is what lets the layout
- * charge a wrapped title what it costs.
- */
-export function cardText(document: NormalizedDocument, block: CardBlock): readonly string[] {
-  switch (block.kind) {
-    case 'banner':
-      return [block.note === '' ? block.mark : `${block.mark} ${block.note}`];
-    case 'head': {
-      const issue = document.byKey.get(block.key);
-      return [issue?.title ?? block.key, issueNumber(block.key)];
-    }
-    case 'unit':
-      return block.members.flatMap((member) => [
-        document.byKey.get(member)?.title ?? member,
-        issueNumber(member),
-      ]);
-    case 'badges':
-      return block.texts;
-  }
-}
-
 /** The legend's accessible name, the word its caption carried (#288). */
 const LEGEND_NAME = 'Relationships';
 
@@ -1371,17 +1251,25 @@ const LEGEND_NAME = 'Relationships';
  * dash array the canvas uses, taken from `vocabulary.ts` rather than restated,
  * and the terminal is the marker that edge actually ends in.
  *
+ * ONLY THE KINDS THE GRAPH DRAWS, AND NONE WHEN IT DRAWS NO LINE (#373; RULES:
+ * "The graph's foot holds a legend of the kinds it draws"). A key to lines that
+ * are not there explained nothing, and in the order list it covered rows.
+ *
  * THE READINESS KEY RIDES ALONG. The station fill is the parallelism channel —
  * filled, hollow, dashed — and it is the one part of the grammar the edge table
  * cannot explain, so §16b keys it at the far end of the same bar.
+ *
+ * A SWITCH IS DRAWN WHATEVER IT LEAVES ON: with every kind off no line draws,
+ * and the switch is the only way to have one again.
  */
-export function legend(switcher?: LegendSwitch): ElementSpec {
+export function legend(drawn: ReadonlySet<EdgeField>, switcher?: LegendSwitch): ElementSpec | null {
   if (switcher !== undefined) return denseLegend(switcher);
+  if (drawn.size === 0) return null;
   // NAMED, NOT CAPTIONED (#288). The export carries the bar's name as an
   // aria-label and draws no caption: content.md rules out the small uppercase
   // label above a group. The accessible name is the word the caption carried.
   return element('fieldset', { class: 'ig-legend', 'aria-label': LEGEND_NAME }, [
-    ...LEGEND_ORDER.map((field) => {
+    ...LEGEND_ORDER.filter((field) => drawn.has(field)).map((field) => {
       const treatment = treatmentFor(field);
       return element('span', { class: 'ig-legend-item' }, [
         legendSample(field),

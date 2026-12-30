@@ -1184,7 +1184,7 @@ describe('the workspace stylesheet carries structure, never a value', () => {
    *
    * Matching the rule proves a declaration is present; it says nothing about
    * what the declaration RESOLVES to. This rule spent its whole life reading
-   * `--ig-spine-width` (330, §16b's spine card width) and `--ig-accent` (the
+   * `--ig-spine-width` (the graph card's width, 330 then) and `--ig-accent` (the
    * cyan the panel spends on operator numbers), and the test above passed on
    * every run. A pin that is green about a string is not green about the
    * property the design fixes.
@@ -2281,14 +2281,6 @@ describe('on a phone the order stays the view (#296)', () => {
     // AND NOTHING AFTER IT POSITIONS IT AGAIN.
     const after = narrow.slice(narrow.indexOf("[data-canvas] > .ig-audit-overlay {"));
     assert.equal(/position: absolute/.test(after), false);
-  });
-
-  it('lets the rail’s legend scroll with the list and keeps only its readiness key', () => {
-    assert.match(
-      narrow,
-      /\.ig-zone\[data-zone='rail'\] \.ig-viewer\[data-legend='docked'\] > \.ig-legend \{\s*position: static;/,
-    );
-    assert.match(narrow, /\.ig-zone\[data-zone='rail'\] \.ig-legend > \.ig-legend-item \{\s*display: none;/);
   });
 });
 

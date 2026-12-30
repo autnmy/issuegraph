@@ -623,7 +623,7 @@ export interface NormalizedDocument {
    *
    * THE SAME PASS, THE OTHER QUESTION. The layout resolves an arbitrary key to
    * the card that stands for it — a running partner to its unit's NOW station,
-   * a gutter card's partner to its spine row — and did it with
+   * an outside card's partner to its spine row — and did it with
    * `order.slots.find((slot) => slot.members.includes(key))`, a scan of every
    * slot's members per lookup. This map was already built to validate
    * `together-with` edges; it is published rather than built a second time. A

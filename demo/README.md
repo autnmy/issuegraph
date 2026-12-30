@@ -164,10 +164,11 @@ this list; what is left is host data rather than drawing.
 - Every key is a bare number here (`488`), where the frames print a qualified
   `autnmy/descant-web#488`. The viewer prints the key it is given and invents no
   tracker syntax; this document has no repository.
-- On the GRAPH, `#602` is in the left gutter — it blocks the ranked `#530`, so
-  it explains the order — while `#533` and `#541` are in the footer group,
-  because they block nothing on the spine. §16b draws `#602` in the left gutter
-  and does not draw the other two at all.
+- On the GRAPH, `#602` stands in the column right of the order — it blocks the
+  ranked `#530`, so it explains the order — while `#533` and `#541` are in the
+  footer group, because they block nothing on the spine. §16b draws `#602` left
+  of the order and does not draw the other two at all; the order moved to the
+  left edge since (#373).
 - The frame's "group of 3" on `#501` names only `#501` and `#503`. The third
   member, `#505`, is ranked below the drawn rows — the frame says "19 more
   ranked · scroll" — because groups are computed, never written down, and a

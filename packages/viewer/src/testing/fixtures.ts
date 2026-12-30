@@ -250,11 +250,11 @@ export const heldTogetherDocument: ViewerDocument = {
 };
 
 /**
- * ONE gutter node related to TWO spine slots — the shape where a node's single
+ * ONE outside card related to TWO spine slots — the shape where a node's single
  * neighbour-per-side cannot point back to both, so only a pair whose reverse
  * survives may be published.
  */
-export const sharedGutterDocument: ViewerDocument = {
+export const sharedOutsideDocument: ViewerDocument = {
   issues: [
     { key: 'a', title: 'First', open: true, priority: 2 },
     { key: 'b', title: 'Second', open: true, priority: 2 },

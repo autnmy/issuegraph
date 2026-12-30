@@ -218,10 +218,10 @@ function arrowMove(scene: Scene, state: NavigationState, key: string): Navigatio
       //
       //   List:  `↑↓` rows, `→` EXPANDS PROVENANCE, `⏎` opens detail, `g` toggles
       //   Graph: `Tab` walks stations in rank order, `↑↓` follows the spine,
-      //          `←→` traverses to gutter neighbours
+      //          `→` goes to the card outside the order, `←` comes back
       //
-      // A lateral move is a graph idea: it reaches a gutter node, something the
-      // spine has beside it. The list has no gutters — `scene.lateral` is empty
+      // A lateral move is a graph idea: it reaches a card outside the order,
+      // beside the spine. The list has no second column — `scene.lateral` is empty
       // for it — so `→` there did nothing at all, which is why this read as a
       // missing feature rather than as a misrouted key.
       //

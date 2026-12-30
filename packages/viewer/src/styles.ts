@@ -991,7 +991,7 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 }
 
 /* A CANVAS-OWNED NODE IS SELECTABLE TOO, and only the rail rows had a selected
-   look — so clicking a gutter, excluded or tracker-held node set aria-current on
+   look — so clicking an outside, excluded or tracker-held node set aria-current on
    the group and changed nothing a reader could see. A pointer does not normally
    raise :focus-visible either, so those selections had no visible state at all
    on the channel most likely to make them. A SELECTED NODE IS INVERTED — the
@@ -1261,10 +1261,7 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 
    A TAG, AS THE EXPORT DRAWS ONE: the small role in the sans at medium
    weight. "P3" and a hold label are words a reader reads, not keys they copy,
-   so neither is mono. The graph's chip packer measures every chip with
-   --ig-label-char-width, the label face's average at this same small size,
-   and pads each by this rule's inline padding, so the card it reserves still
-   fits the chip. */
+   so neither is mono. */
 .ig-badge {
   align-items: center;
   background: var(--ig-surface-2);
@@ -1350,8 +1347,7 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 /* THE UNIT'S LABEL IS A SENTENCE-CASE LABEL, NOT AN EYEBROW. The export
    draws "One unit · 2 issues" in the small role at medium weight in text
    colour, with no fill and no capitals, and content.md rules out the small
-   uppercase mono label. The unit draws no note since issue 293; the note
-   class is the NOW banner's, the same size in muted ink. */
+   uppercase mono label. The unit draws no note since issue 293. */
 .ig-unit-pill {
   color: var(--ig-text);
   font-family: var(--ig-font-ui);
@@ -1366,12 +1362,6 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 .ig-unit-num {
   color: var(--ig-text-muted);
   font-weight: var(--ig-weight-regular);
-}
-
-.ig-unit-note {
-  color: var(--ig-text-muted);
-  font-family: var(--ig-font-ui);
-  font-size: var(--ig-font-size-small);
 }
 
 /* THE MEMBERS GET ONE LINE EACH. Joining them with a separator — which is what
@@ -1496,11 +1486,9 @@ ${railDensity(".ig-viewer[data-density='dense']")}
   inline-size: var(--ig-stage-w);
 }
 
-/* The three column headers, which say what each column is FOR. Without them
-   the gutters read as two more piles of issues rather than as the two answers
-   the spine deliberately keeps off itself. */
+/* The order's heading. The column outside the order has none. */
 .ig-column-head {
-  color: var(--ig-text-muted);
+  color: var(--ig-accent);
   font-family: var(--ig-font-mono);
   font-size: var(--ig-font-size-pill);
   letter-spacing: var(--ig-tracking-group);
@@ -1508,10 +1496,6 @@ ${railDensity(".ig-viewer[data-density='dense']")}
   text-transform: uppercase;
   inset-block-start: var(--ig-space-snug);
   inset-inline-start: var(--ig-col-x);
-}
-
-.ig-column-head[data-column='spine'] {
-  color: var(--ig-accent);
 }
 
 /* The node cards and the station column, sitting on the coordinates the layout
@@ -1523,47 +1507,64 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 }
 
 .ig-rail-row {
-  block-size: auto;
+  block-size: var(--ig-row-h);
   inline-size: var(--ig-row-w);
   inset-block-start: var(--ig-row-y);
   inset-inline-start: var(--ig-row-x);
-  min-block-size: var(--ig-row-h);
   pointer-events: auto;
   position: absolute;
 }
 
-/* A CARD, NOT A LABELLED RECTANGLE. Drawing the node's text in SVG is what
-   forced every title through a width fit and out the other side truncated; an
-   HTML card wraps, so the acceptance criterion "nothing truncates" is met by
-   construction rather than by choosing a wider box. */
+/* A CARD IS TWO LINES IN THE BOX THE LAYOUT GAVE IT (issue 373): the title,
+   and the number with one fact. The title is cut with an ellipsis, by the
+   browser, which knows the font; the row's title attribute carries it whole.
+   The line heights are the ones the layout sums a unit's card from. */
 .ig-card {
   background: var(--ig-surface);
+  block-size: 100%;
   border: var(--ig-stroke) solid var(--ig-line);
-  border-radius: var(--ig-radius-large);
+  border-radius: var(--ig-radius);
   display: flex;
   flex-direction: column;
-  gap: var(--ig-space-tight);
-  padding: var(--ig-space) var(--ig-space);
+  justify-content: center;
+  padding: 0 var(--ig-space);
 }
 
 .ig-card .ig-title {
   font-size: var(--ig-font-size-compact);
+  line-height: var(--ig-row-title-line);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ig-card .ig-id {
   font-size: var(--ig-font-size-meta);
+  line-height: var(--ig-row-meta-line);
 }
 
-.ig-card[data-column='left'] {
-  background: var(--ig-surface-2);
-  border-color: color-mix(in srgb, var(--ig-edge-blocked-by) var(--ig-tint-border), transparent);
+/* The number and the one fact beside it, or a unit's label and its fact. The
+   fact gives way first: the number is what a reader copies. */
+.ig-card-line {
+  align-items: center;
+  block-size: var(--ig-row-meta-line);
+  display: flex;
+  flex: none;
+  gap: var(--ig-space-snug);
+  white-space: nowrap;
 }
 
-/* NEVER WORKED READS AS NEVER DRAWN IN. The right gutter's two node states are
-   the design's own: a dashed provenance origin and a dotted duplicate, both on
-   no ground at all, so the eye files them as outside the order before reading
-   a word. */
-.ig-card[data-column='right'] {
+.ig-card-line .ig-reason {
+  font-size: var(--ig-font-size-small);
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* OUTSIDE THE ORDER READS AS NOT DRAWN IN: no ground and a dashed edge, so the
+   eye files the card as outside before reading a word. A duplicate's edge is
+   dotted, as its line is. */
+.ig-card[data-column='outside'] {
   background: transparent;
   border-style: dashed;
   color: var(--ig-text-muted);
@@ -1582,7 +1583,7 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 
 /* The card's own text roles set their colour, so the card's muted colour has
    to be named on them too, or only the unstyled text would dim. */
-.ig-card[data-column='right'] .ig-title,
+.ig-card[data-column='outside'] .ig-title,
 .ig-card[data-held='true'] .ig-title {
   color: var(--ig-text-muted);
 }
@@ -1595,6 +1596,7 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 .ig-card[data-unit='true'] {
   background: color-mix(in srgb, var(--ig-accent) var(--ig-tint-unit), transparent);
   border-color: var(--ig-accent);
+  gap: var(--ig-space-tight);
 }
 
 /* A SELECTED CARD IS INVERTED: filled with --ig-text, every text on it in
@@ -1782,7 +1784,7 @@ ${railDensity(".ig-viewer[data-density='dense']")}
    a dash, a border style or a stroke width: those carry each kind's line.
 
    THESE RULES COME LAST AND MATCH OR BEAT EVERY VARIANT'S SPECIFICITY, so a
-   held, unit, gutter or now card still recedes the same way. styles.test.ts
+   held, unit, outside or now card still recedes the same way. styles.test.ts
    checks that order. */
 .ig-canvas path[data-recede='true'],
 .ig-canvas circle[data-recede='true'] {
@@ -1807,11 +1809,9 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 .ig-rail-row[data-recede='true'] .ig-title,
 .ig-rail-row[data-recede='true'] .ig-id,
 .ig-rail-row[data-recede='true'] .ig-hold,
-.ig-rail-row[data-recede='true'] .ig-unit-note,
 .ig-slot[data-recede='true'] .ig-title,
 .ig-slot[data-recede='true'] .ig-id,
 .ig-slot[data-recede='true'] .ig-hold,
-.ig-slot[data-recede='true'] .ig-unit-note,
 .ig-footer-row[data-recede='true'] .ig-title,
 .ig-linear .ig-footer-row[data-recede='true'] .ig-id {
   color: var(--ig-text-muted);
@@ -2050,18 +2050,17 @@ ${railDensity(".ig-viewer[data-density='dense']")}
   padding: var(--ig-space-wide);
 }
 
-/* THE SPINE CARD'S OWN WIDTH, so the graph's placeholder sits where its cards
-   will, as one solid block: a block, so the card's corner, the large radius
-   the panel's cards use. */
+/* THE GRAPH CARD'S OWN SIZE AND CORNER, so the placeholder sits where its
+   cards will, as one solid block. */
 .ig-skeleton-block[data-shape='card'] {
-  block-size: calc(var(--ig-station-box) * 4);
-  border-radius: var(--ig-radius-large);
+  block-size: var(--ig-row-height-dense);
+  border-radius: var(--ig-radius);
   inline-size: min(100%, var(--ig-spine-width));
 }
 
 /* ── legend ────────────────────────────────────────────────────────────── */
 
-/* A FOOTER BAR, WHERE §16b PUTS IT, and worded rather than glyph-only. It sits
+/* A FOOTER BAR UNDER THE GRAPH, WHERE §16b PUTS IT, and worded rather than glyph-only. It sits
    under the drawing it explains, carries a drawn sample of each line so the
    dash and terminal channels are legible cold, and ends with the readiness key
    the station fills need. */

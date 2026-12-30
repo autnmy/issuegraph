@@ -705,7 +705,7 @@ export const workspaceStylesheet = `
 
    IT DREW A 330px CYAN BLOCK UNTIL #122, and the comment above it — unchanged
    here because it was right — is how the defect survived. --ig-spine-width is
-   §16b's SPINE CARD WIDTH (330), not a stroke; the sentence "the width is the
+   the graph's CARD WIDTH (330 then), not a stroke; the sentence "the width is the
    theme's spine, so the bar scales with the rest of the rail" reads as a
    scaling argument and is a token mix-up. --ig-accent is the cyan the panel
    spends once on the number an operator acts on, and it is not the attention
@@ -2194,28 +2194,6 @@ ${heldRailDeclarations}
   gap: var(--ig-space-snug);
 }
 
-/* ONE KEY PER SURFACE, AND THE CANVAS KEEPS IT.
-
-   Both zones hold a viewer, so both draw the grammar legend, and this surface
-   showed the same five line styles twice side by side at the same moment. It is
-   the defect chrome: false already answers one line higher — §16's panel has
-   ONE header — and render.ts records the reasoning for which zone yields:
-   four of the five entries are LINE styles and the rail draws no lines, only
-   badges, so the key belongs beside the strokes it is about. It is the cheaper
-   zone to spend it in, too: one or two wrapped rows of a wide column against
-   four rows of a 336 rail the order needs.
-
-   REACHING A VIEWER CLASS, FROM INSIDE THIS SURFACE'S OWN ROOT, FOR A STATE
-   THAT PACKAGE DOES NOT MODEL — which is the exemption reevaluate/styles.ts
-   already states and uses for the greyed rail. The viewer cannot answer this:
-   each instance is correct on its own and the duplication only exists in the
-   composition, which is this package's. Nothing here changes how a legend looks
-   anywhere else, and the markup is untouched — the rail still RENDERS its key,
-   so the two rules below can hand it back without re-rendering anything. */
-.ig-workspace[data-canvas-legend='drawn'] .ig-zone[data-zone='rail'] .ig-legend {
-  display: none;
-}
-
 /* THE ORDER'S STRIP AND THE PANEL'S HEAD exist only while the order is folded
    (#313); every layout but the folded one leaves them out. The strip's head is
    48 tall like a zone head, with one centred 32 ghost icon button. */
@@ -2383,16 +2361,6 @@ ${heldRailDeclarations}
    gives it, so the zone that yields in between is not yielding here at all.
    That is the order the rule names. */
 @container ig-workspace (width < ${GRAPH_FOLDS_BELOW}px) {
-  /* THE RAIL TAKES THE KEY BACK, BECAUSE THERE IS NO CANVAS TO CARRY IT. Below
-     this width §17k collapses the canvas to a four-character strip, so the zone
-     the rule above defers to is not on screen — and the station fills the rail
-     draws itself would have no key at all. display: flex rather than revert
-     because that is what .ig-legend is; the value has to be restated, which is
-     the price of a single-sided condition and is paid here in one place. */
-  .ig-workspace[data-canvas-legend='drawn'] .ig-zone[data-zone='rail'] .ig-legend {
-    display: flex;
-  }
-
   .ig-workspace,
   .ig-workspace[data-inspector='lifted'] {
     grid-template-areas:
@@ -2668,21 +2636,6 @@ ${heldRailDeclarations}
      the one exception, and it is drawn IN FLOW, at the end of this block. */
   .ig-workspace[data-tab='order'] .ig-zone[data-zone='canvas'] {
     visibility: hidden;
-  }
-
-  /* THE ORDER'S KEY IS ITS READINESS KEY, AT THE END OF THE LIST (issue 296).
-     Docked, the rail's legend stuck to the bottom of a phone's short view and,
-     wrapping its five relationships and four readiness keys onto many lines,
-     left room for about two rows of the order. The export's list ends with a
-     readiness key, and its rows print each relationship's words beside its
-     icon, so here the bar scrolls with the list and keeps the readiness key
-     alone. */
-  .ig-workspace .ig-zone[data-zone='rail'] .ig-viewer[data-legend='docked'] > .ig-legend {
-    position: static;
-  }
-
-  .ig-workspace .ig-zone[data-zone='rail'] .ig-legend > .ig-legend-item {
-    display: none;
   }
 
   /* NO STRIP: the tabs are the way to the canvas here. */

@@ -312,7 +312,7 @@ export function mountViewer(
    * `pointable` alone made its survival depend on every projection publishing
    * an identity, and a projection that renders no mark for an edge therefore
    * DROPPED THE SUBJECT — the refused graph being the case with no arc and no
-   * badge to fall back on, and an edge between two gutter nodes the case no
+   * badge to fall back on, and an edge between two outside cards the case no
    * amount of rail-row badging can reach, since neither endpoint has a row.
    * Chasing that per representation is unbounded; asking the document is not.
    *
@@ -831,7 +831,7 @@ export function mountViewer(
   // one would set `focused` to a key `navigate` cannot find — which resolves
   // to -1 and throws the reader back to the top of the order. That is the same
   // bug this fixes, arriving through the fix.
-  // `navigable`, NOT `focusOrder`: a gutter node reachable only sideways is a
+  // `navigable`, NOT `focusOrder`: an outside card reachable only sideways is a
   // legitimate place to be standing, and `focusOrder` does not contain it.
   const adoptFocusFrom = (target: MountElement | null | undefined): void => {
     if (currentScene === null) return;

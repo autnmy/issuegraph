@@ -44,7 +44,7 @@ function specificity(selector: string): number {
 describe('the structural stylesheet', () => {
 
   it('gives a selected canvas node a visible state, not just aria-current', () => {
-    // Only the rail rows had a selected look, so clicking a gutter, excluded or
+    // Only the rail rows had a selected look, so clicking an outside, excluded or
     // tracker-held node set `aria-current` on the SVG group and changed nothing
     // a reader could see — and a pointer does not normally raise
     // `:focus-visible`, so the channel most likely to make that selection had no
@@ -659,7 +659,7 @@ describe('a receded element draws by colour roles and stroke opacity', () => {
     assert.deepEqual(offenders, [], 'these rules fade a receded node, or something above it, by opacity or filter');
   });
 
-  it('dims no viewer text by opacity, and colours the held card and the right-column card with --ig-text-muted instead', () => {
+  it('dims no viewer text by opacity, and colours the held card and the outside card with --ig-text-muted instead', () => {
     // "No text in either package is dimmed by opacity"
     // The property name is compared exactly, so stroke-opacity and fill-opacity neither fail this nor hide a bare opacity.
     assert.deepEqual(
@@ -675,7 +675,7 @@ describe('a receded element draws by colour roles and stroke opacity', () => {
     // "Replace the opacity on text at packages/viewer/src/styles.ts:1030, :1445 and :1456 with `--ig-text-muted` colour, keeping the dashed borders."
     // A HELD ROW LEFT THIS LIST WITH #296: its dot is the whole mark, so its
     // text reads as any row's, pinned in the #296 block below.
-    for (const target of [`.ig-card[data-column='right']`, `.ig-card[data-held='true']`]) {
+    for (const target of [`.ig-card[data-column='outside']`, `.ig-card[data-held='true']`]) {
       assert.ok(
         sheet.some(
           (rule) =>
@@ -768,14 +768,14 @@ describe('a receded element draws by colour roles and stroke opacity', () => {
  * The recede rules win by their place in the sheet, not by luck.
  *
  * A receded card or station has to look the same whichever variant it is —
- * held, unit, gutter, now, filled, dashed — so every recede rule must come
+ * held, unit, outside, now, filled, dashed — so every recede rule must come
  * after, and be at least as specific as, every other rule that sets the same
  * property on the same element. The competitors are found by reading the
  * sheet, so a variant added later is checked without anyone listing it here.
  */
 describe('the recede rules win over every card and station variant', () => {
   /** The elements whose recede rules must win: the card, its labels, the footer title, the station and the list rows. */
-  const RECEDE_ORDER_TARGETS = ['.ig-card', '.ig-title', '.ig-id', '.ig-hold', '.ig-unit-note', '.ig-spine-station', '.ig-slot', '.ig-footer-row'];
+  const RECEDE_ORDER_TARGETS = ['.ig-card', '.ig-title', '.ig-id', '.ig-hold', '.ig-spine-station', '.ig-slot', '.ig-footer-row'];
 
   interface RecedeOrderMember {
     readonly selector: string;
@@ -1207,18 +1207,14 @@ describe('the chrome the export draws differently, drawn as the export draws it 
     assert.deepEqual(blindTo('.ig-badge', TAG_TYPE, MONO_OR_MICRO), []);
   });
 
-  it('draws the unit label and its note in sentence case in the sans, with no fill and no tracking', () => {
+  it('draws the unit label in sentence case in the sans, with no fill and no tracking', () => {
     const LABEL = { 'font-family': 'var(--ig-font-ui)', 'font-size': 'var(--ig-font-size-small)', 'font-weight': 'var(--ig-weight-medium)' };
-    const NOTE = { 'font-family': 'var(--ig-font-ui)', 'font-size': 'var(--ig-font-size-small)' };
     assert.deepEqual(typeMisses(viewerStylesheet, ['.ig-unit-pill'], LABEL), []);
-    assert.deepEqual(typeMisses(viewerStylesheet, ['.ig-unit-note'], NOTE), []);
     // READ WHERE THE LABEL SITS, inside a row's unit mark, so the rule that
     // clears a selected graph card's children does not stand in for it.
     const inside = ['.ig-viewer', '.ig-slot', '.ig-unit-mark'];
-    for (const target of ['.ig-unit-pill', '.ig-unit-note']) {
-      for (const property of ['text-transform', 'letter-spacing', 'background']) {
-        assert.equal(declaredOn(viewerStylesheet, target, property, inside), undefined, `${target} still sets ${property}`);
-      }
+    for (const property of ['text-transform', 'letter-spacing', 'background']) {
+      assert.equal(declaredOn(viewerStylesheet, '.ig-unit-pill', property, inside), undefined, `the label still sets ${property}`);
     }
     assert.deepEqual(blindTo('.ig-unit-pill', LABEL, MONO_OR_MICRO), []);
   });
@@ -1300,7 +1296,8 @@ describe('the chrome the export draws differently, drawn as the export draws it 
     assert.equal(declaredOn(css, chip, 'block-size')?.value, 'calc(var(--ig-space) * 2)');
     assert.equal(declaredOn(css, chip, 'border-radius')?.value, 'var(--ig-space)');
     // A BLOCK TAKES THE CARD'S CORNER.
-    assert.equal(declaredOn(css, ".ig-skeleton-block[data-shape='card']", 'border-radius')?.value, 'var(--ig-radius-large)');
+    assert.equal(declaredOn(css, ".ig-skeleton-block[data-shape='card']", 'border-radius')?.value, 'var(--ig-radius)');
+    assert.equal(declaredOn(css, '.ig-card', 'border-radius')?.value, 'var(--ig-radius)');
   });
 });
 
@@ -1376,8 +1373,7 @@ describe('the tag, the rank, the unit count and the legend, as the export draws 
         assert.equal(declaredOn(viewerStylesheet, target, property, CARD)?.value, expected, `${target} reads ${property}`);
       }
     }
-    // THE WORDS STAY AT THE SMALL ROLE IN THE SANS, which is the size the
-    // graph's packer measures them at; the overflow count keeps the body size
+    // THE WORDS STAY AT THE SMALL ROLE IN THE SANS; the overflow count keeps the body size
     // every count takes, pinned with the counts above.
     for (const target of SECOND.filter((one) => one !== '.ig-badge[data-omitted]')) {
       assert.equal(declaredOn(viewerStylesheet, target, 'font-size', CARD)?.value, 'var(--ig-font-size-small)', `${target} left the small role`);

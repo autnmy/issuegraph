@@ -11,7 +11,7 @@ import {
   doublePlacedDocument,
   fixtureDocument,
   heldTogetherDocument,
-  sharedGutterDocument,
+  sharedOutsideDocument,
 } from './testing/fixtures.ts';
 import { COLOR_TOKENS, defaultTheme, extendTheme, themeCss } from './theme.ts';
 import { CLUSTER_ONLY_BUDGET, GRAPH_NODE_BUDGET } from './projections/graph.ts';
@@ -68,7 +68,7 @@ describe('renderViewer', () => {
   it('moves the drawing when a theme changes its geometry', () => {
     // The other half of the theming contract: geometry is theme data too, so a
     // metric override has to reach the SVG coordinates and not only the CSS.
-    const taller = extendTheme(defaultTheme, { metrics: { '--ig-card-line': 36 } });
+    const taller = extendTheme(defaultTheme, { metrics: { '--ig-row-height-dense': 72 } });
     const base = renderViewer(fixtureDocument, { projection: 'graph' });
     const rethemed = renderViewer(fixtureDocument, { projection: 'graph', theme: taller });
 
@@ -113,14 +113,14 @@ describe('renderViewer', () => {
   it('holds the whole navigation contract, for every projection and every shape', () => {
     // FOUR INVARIANTS, NOT FOUR EXAMPLES. Three review rounds kept finding the
     // same class — a published navigation target the markup cannot honour —
-    // each time in a place the previous round's test did not reach: a gutter
-    // node, a refusal, an enclosure winning the index, an excluded row with a
+    // each time in a place the previous round's test did not reach: an outside
+    // card, a refusal, an enclosure winning the index, an excluded row with a
     // hardcoded `-1`. Asserting the CONTRACT across every projection and every
     // shape is what leaves the class nothing to hide in.
     const shapes = [
       ['fixture', fixtureDocument],
       ['held-together', heldTogetherDocument],
-      ['shared-gutter', sharedGutterDocument],
+      ['shared-outside', sharedOutsideDocument],
       ['double-placed', doublePlacedDocument],
       ['refusal-capsules', crowdedDocument(GRAPH_NODE_BUDGET + 1)],
       ['refusal-clusters', crowdedDocument(CLUSTER_ONLY_BUDGET + 1)],
@@ -267,11 +267,10 @@ describe('the docked legend, and the scrollport it needs', () => {
     }
   });
 
-  it('stamps data-legend on all three roots when a container asks', () => {
-    for (const projection of ['linear', 'graph', 'tree'] as const) {
-      const markup = renderViewer(fixtureDocument, { projection, dockLegend: true }).markup;
-      assert.match(markup, /data-legend="docked"/, `${projection} did not dock its legend`);
-    }
+  it('docks the graph’s key when a container asks, and nothing in the list or the tree, which draw none', () => {
+    const docked = (projection: 'linear' | 'graph' | 'tree'): boolean =>
+      renderViewer(fixtureDocument, { projection, dockLegend: true }).markup.includes('data-legend="docked"');
+    assert.deepEqual([docked('linear'), docked('graph'), docked('tree')], [false, true, false]);
   });
 
   it('lifts the root\u2019s clip, which is the whole mechanism', () => {

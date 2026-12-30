@@ -148,7 +148,7 @@ describe('the three zones render at their fixed positions', () => {
     // block reads, and the folded order its panel's state (#313).
     assert.match(
       result.markup,
-      /^<div class="ig-workspace" data-order="settled" data-canvas="strip" data-canvas-legend="[a-z]+" data-inspector="empty" data-order-panel="shut" data-tab="order">/,
+      /^<div class="ig-workspace" data-order="settled" data-canvas="strip" data-inspector="empty" data-order-panel="shut" data-tab="order">/,
     );
     assert.match(result.markup, /<\/div>$/);
   });
@@ -3094,7 +3094,7 @@ describe('the narrow tabs and the Related groups list', () => {
     assert.match(canvas, /<section class="ig-ladder" data-tier="listed">/);
     // "The legend switches go."
     assert.equal(canvas.includes('data-switch="true"'), false, 'the legend switch was drawn over the list');
-    assert.equal(markup.includes('data-canvas-legend="absent"'), true, 'the rail did not get its key back');
+    assert.equal(markup.includes('ig-legend'), false, 'a key was drawn where no line is');
     // The one line, in the host's words, over the list.
     // The issue as the board writes it; a key that is not all digits is drawn as written.
     const line = WORKSPACE_WORDS.listedByRelationship(74, 'i0001');

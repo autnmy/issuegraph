@@ -28,7 +28,7 @@ import {
   type TypeToken,
 } from './theme.ts';
 import { normalizeDocument } from './document.ts';
-import { layoutGraph, measureLabel } from './layout.ts';
+import { layoutGraph } from './layout.ts';
 import { RECEDE_ALPHA } from './recede.ts';
 import { renderViewer } from './render.ts';
 import { viewerStylesheet } from './styles.ts';
@@ -244,7 +244,7 @@ describe('a theme built against an earlier version', () => {
   /** A complete `Theme` a 0.1.0 consumer could have built and stored. */
   function withoutNewestMetric(): Theme {
     const metrics: Record<string, number> = { ...defaultTheme.metrics };
-    delete metrics['--ig-label-char-width'];
+    delete metrics['--ig-row-height-dense'];
     return { ...defaultTheme, metrics } as unknown as Theme;
   }
 
@@ -252,12 +252,8 @@ describe('a theme built against an earlier version', () => {
     // A missing metric does not fail loudly: it reads `undefined`, arithmetic
     // yields `NaN`, and every comparison against `NaN` is false — so every
     // geometry check silently passes and the drawing comes out wrong rather
-    // than absent. Measured before the fallback: `themeCss` emitted a literal
-    // `undefinedpx` and the label model returned `NaN` for every width.
-    assert.ok(Number.isFinite(measureLabel(withoutNewestMetric(), 'W'.repeat(60))));
-
-    // And the same for the layout the widths feed: a card's height is counted
-    // from them, so one NaN puts every station on top of the last.
+    // than absent. A card's height is this metric, so one NaN puts every
+    // station on top of the last.
     const layout = layoutGraph(normalizeDocument(fixtureDocument).document, withoutNewestMetric());
     for (const box of layout.nodes.values()) {
       assert.ok(Number.isFinite(box.height), `${box.key} has a NaN height`);
@@ -272,7 +268,7 @@ describe('a theme built against an earlier version', () => {
     const css = themeCss(withoutNewestMetric());
 
     assert.equal(/undefined/.test(css), false, css);
-    assert.match(css, /--ig-label-char-width: 6\.6px;/);
+    assert.match(css, /--ig-row-height-dense: 56px;/);
   });
 
   it('fills colours and type the same way, not just metrics', () => {
@@ -334,8 +330,8 @@ const EXPANSION: readonly string[] = Object.freeze([
   '--ig-elevation-raised',
   '--ig-elevation-overlay',
   // The four type steps §16 spends between `micro` and the body size, the rank
-  // TRACK's width, the spine station's own box, and the line a card's height is
-  // counted in — added by the §16 fidelity pass, which is what reads them.
+  // TRACK's width, the spine station's own box, and the line a card's height was
+  // counted in — added by the §16 fidelity pass.
   '--ig-font-size-meta',
   '--ig-font-size-compact',
   '--ig-font-size-row',
@@ -374,9 +370,8 @@ const EXPANSION: readonly string[] = Object.freeze([
  * it must keep resolving. The two ELEVATIONS were never read from a §16
  * frame at all — §16 separates its panels with a hairline and draws no drop
  * shadow — so reaching for one to lift a §16 panel remains a decision needing a
- * rationale rather than a default. `--ig-card-line` is read by the LAYOUT, not
- * by the stylesheet: it is how a card's height is counted before anything is
- * rendered, and it reaches the markup as a computed coordinate.
+ * rationale rather than a default. `--ig-card-line` JOINED WITH #373: a card is
+ * two lines at a fixed height, so its height is no longer counted from its text.
  */
 const STILL_UNREAD: readonly string[] = Object.freeze([
   '--ig-tracking-badge',
@@ -535,16 +530,12 @@ describe('a host that sets none of the new tokens renders as it did before', () 
     '--ig-stroke-connector': 1.6,
     '--ig-terminal-length': 9,
     '--ig-terminal-width': 8,
-    // MOVED BY THE §16 FIDELITY PASS, and they are the two entries in this
-    // list that are DELIBERATELY not what shipped. Everything else here is a
-    // value a host may have built a second theme around; these two are the
-    // canvas's own column widths, and they were 208/360 against a frame that
-    // draws 250-270/330. Widening the gutters and narrowing the spine is the
-    // fidelity fix — a card that fills its column at 330 is what lets a title
-    // wrap instead of being fitted and cut. Left pinned rather than removed,
-    // so the next change to either is still a decision somebody makes.
+    // MOVED BY #373: the width of every graph card, from 330 to 200. The gutter
+    // beside it is unread since then and keeps its value, because a host theme
+    // built against it must keep resolving. Left pinned rather than removed, so
+    // the next change to either is still a decision somebody makes.
     '--ig-gutter-width': 260,
-    '--ig-spine-width': 330,
+    '--ig-spine-width': 200,
     '--ig-char-width': 7.8,
     '--ig-label-char-width': 6.6,
     '--ig-focus-ring': 2,
@@ -592,9 +583,7 @@ describe('a host that sets none of the new tokens renders as it did before', () 
 
   it('leaves the rendered markup naming none of the unread ones either', () => {
     // The stylesheet is one of the two places a token can be read; the layout
-    // writes properties inline onto elements, which is the other. `--ig-card-line`
-    // is read THERE rather than here, so it is exempt: it reaches the markup as
-    // a coordinate the layout computed from it, never by name.
+    // writes properties inline onto elements, which is the other.
     for (const projection of ['linear', 'graph', 'tree'] as const) {
       const { markup } = renderViewer(fixtureDocument, { projection });
       for (const token of STILL_UNREAD) {

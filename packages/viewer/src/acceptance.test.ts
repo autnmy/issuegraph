@@ -74,10 +74,10 @@ describe('done when: the viewer renders all three projections from a fixture', (
 
       assert.match(result.markup, new RegExp(`data-projection="${projection}"`));
       assert.deepEqual([...result.diagnostics], []);
-      // Legible, not merely non-empty: the fixture's work is named, and the
-      // grammar that explains it is on the page.
+      // Legible, not merely non-empty: the fixture's work is named, and where
+      // lines are drawn, the key to them is on the page.
       assert.match(result.markup, /Backfill the ledger/);
-      assert.match(result.markup, /class="ig-legend"/);
+      assert.equal(result.markup.includes('class="ig-legend"'), projection === 'graph');
     });
   }
 
