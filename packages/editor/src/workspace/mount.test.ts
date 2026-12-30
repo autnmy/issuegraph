@@ -24,7 +24,7 @@ import { PICKER_WORDS } from '../testing/picker.ts';
 import { WORDS as CHANGE_WORDS } from '../testing/reevaluate.ts';
 import { WORKSPACE_WORDS } from '../testing/workspace.ts';
 import { type WorkspaceProjection, mountWorkspace } from './mount.ts';
-import { WORDS, SEED, project, flush, unitProject, mounted, type Mounted } from '../testing/mount.ts';
+import { WORDS, SEED, project, hostedProject, flush, unitProject, mounted, type Mounted } from '../testing/mount.ts';
 
 /**
  * The audit panel's scroll offset survives a redraw, as the rail's already does.
@@ -313,6 +313,88 @@ describe("the log's scroll offset survives a redraw", () => {
       page.dom.window.close();
     }
   });
+});
+
+/**
+ * A redraw the reader did not cause leaves them where they were (#382): a write
+ * that settles, or a host whose clock moved a running job's time.
+ */
+describe('a redraw keeps the reader\u2019s place while the picture is the same', () => {
+  /** Issue 2 is running, and every issue has a page to open. */
+  const linked = (snapshot: StoreSnapshot): WorkspaceProjection => {
+    const base = hostedProject(snapshot);
+    const issues = base.viewer.issues.map((issue) => ({ ...issue, url: `https://example.invalid/${issue.key}` }));
+    return { ...base, viewer: { ...base.viewer, issues } };
+  };
+
+  it('keeps the graph\u2019s and the inspector\u2019s offsets, and starts a new selection at its start', async () => {
+    const page = await mounted(SEED, { project: linked });
+    try {
+      const zone = (name: string): HTMLElement => {
+        const found = page.zone(name);
+        assert.ok(found !== null, `the mount drew no ${name}`);
+        return found;
+      };
+      const pick = async (key: string): Promise<void> => {
+        const row = page.rows().find((one) => one.getAttribute('data-ig-key') === key);
+        assert.ok(row !== undefined, `the rail drew no row for ${key}`);
+        page.click(row);
+        await flush();
+      };
+      // THE BOX A BROWSER SCROLLS SIDEWAYS IS THE GRAPH'S OWN, not its zone.
+      const stage = (): HTMLElement => {
+        const found = zone('canvas').querySelector<HTMLElement>('.ig-stage');
+        assert.ok(found !== null, 'the canvas drew no graph');
+        return found;
+      };
+      const offsets = (): readonly number[] => [zone('canvas').scrollTop, stage().scrollLeft, zone('inspector').scrollTop];
+      await pick('1');
+      const before = zone('canvas');
+      before.scrollTop = 140;
+      stage().scrollLeft = 60;
+      zone('inspector').scrollTop = 90;
+
+      page.handle.update();
+      await flush();
+      assert.notEqual(zone('canvas'), before, 'no redraw happened, so this test would prove nothing');
+      assert.deepEqual(offsets(), [140, 60, 90]);
+
+      await pick('3');
+      assert.deepEqual(offsets(), [0, 0, 0]);
+
+      zone('canvas').scrollTop = 50;
+      page.handle.update({ canvas: 'tree' });
+      await flush();
+      assert.equal(zone('canvas').scrollTop, 0, 'another picture opens at its start');
+      page.handle.destroy();
+    } finally {
+      page.dom.window.close();
+    }
+  });
+
+  for (const [where, selector] of [
+    ['an order row', 'li.ig-slot[data-ig-key="3"] a[href]'],
+    ['the running row, which has no key', 'li.ig-now-row a[href]'],
+  ] as const) {
+    it(`keeps the focus on the link of ${where}`, async () => {
+      const page = await mounted(SEED, { project: linked });
+      try {
+        const link = (): HTMLElement | null => page.element.querySelector<HTMLElement>(`[data-zone="rail"] ${selector}`);
+        const before = link();
+        assert.ok(before !== null, 'the rail drew no such link, so this proves nothing');
+        before.focus();
+        assert.equal(page.win.document.activeElement, before);
+
+        page.handle.update();
+        await flush();
+        assert.notEqual(link(), before, 'no redraw happened, so this test would prove nothing');
+        assert.equal(page.win.document.activeElement, link());
+        page.handle.destroy();
+      } finally {
+        page.dom.window.close();
+      }
+    });
+  }
 });
 
 describe('§17c\u2019s live region survives the redraw that would destroy it', () => {

@@ -4,6 +4,11 @@ Releases are recorded here. While the spec is a pre-1.0 draft, drafting churn li
 
 ## Unreleased
 
+- **`@issuegraph/editor` `0.51.0`: a redraw keeps the reader's place in the graph and the inspector (#382).** **No drawing, option, token or command changes.**
+  - A redraw put both zones back to their start, also one the reader did not cause: a write that settled, or a host's `update()`. While the canvas mode and the selection stay the same, both keep their offsets now. A new selection or another canvas mode opens at its start, as before.
+  - The focus on a link stays on that link. It moved to the link's row, or, from the running row or the inspector, to the first row of the order.
+  - **Pinned** in `workspace/mount.test.ts`.
+
 - **`@issuegraph/viewer` `0.31.0`: with every kind of relationship turned off, the graph says so (#378).** **One new sentence; no option, token or command is added.**
   - A host that cuts the document down to a picked issue and turns every kind off in `SceneOptions.legendSwitch` hands the graph an issue with no relationship. For an issue outside the order the graph then said "No relationships yet, so there is nothing to draw." and "1 issue has no relationships, so it is not drawn"; for a parked one it said "Nothing is in the order yet, so there is nothing to draw." All three were false. It now says, under a host's notice too, "All lines are turned off. Turn on a kind below to see its lines.", and the switch stands under it.
   - **Pinned** in `projections/graph-columns.test.ts` of the viewer and `workspace/neighbourhood.test.ts` of the editor.
