@@ -4,6 +4,12 @@ Releases are recorded here. While the spec is a pre-1.0 draft, drafting churn li
 
 ## Unreleased
 
+- **`@issuegraph/viewer` `0.31.0` and `@issuegraph/editor` `0.51.0`: the workspace's order has one head, and the row being worked is an order row (#366).** **The drawing changes for every caller; no option, token or command is added.**
+  - The editor's rail drew the viewer's "Order preview" header, with the counts, under its own "Work order" head, so it said them twice. It draws the one head now: "7 ranked · 2 at a time".
+  - The row being worked has the order row's columns, height and hairline: the progress dot where a rank would be, the title, then "#110 · Being worked · Review, 12m". The "now" badge, the word "working", the tint and the accent edge are gone. The number is never cut; on a narrow line the words after it end in an ellipsis, and the row's `title` has all of it. A graph card names a running issue in the same words.
+  - **For a host.** `HostFacts.counts` is not drawn in the workspace; the viewer on its own draws it as before. The head's cap is `WorkspaceOptions.runCap`, else the document's `concurrencyCap`. `RunningJob.elapsed` follows a comma, so give it as a duration ("12m"). The classes `ig-now-mark`, `ig-now-phase`, `ig-now-pulse` and `ig-legend-working` are gone; the dot is `ig-station` with `data-fill="working"`. The row has no `aria-label`, because its text says the same.
+  - **Pinned** in `host.test.ts` and `styles.test.ts` of the viewer, and `workspace/render.test.ts` and `workspace/mount.firstpass.test.ts` of the editor.
+
 - **`@issuegraph/viewer` `0.31.0` and `@issuegraph/editor` `0.51.0`: the order stands at the graph's left edge, and the key at the graph's foot (#373, #57).** **The drawing changes for every caller; no option, token or command is added.**
   - The graph kept a column and a gap free left of the order, so in a frame a few hundred wide the order was cut. The order now starts at the left edge. What is outside it stands in one column, 48 to the right, and an empty column takes no room. The lines run in the 48 between the two, so an outside blocker's arrow points left.
   - A card is 200 by 56 with two lines: the title, then the number with the priority or the reason. The browser cuts a longer title; the row's `title` and accessible name carry all of it, with the running phase and what holds it. A `together-with` unit stays one card, as tall as its members.

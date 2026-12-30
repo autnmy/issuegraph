@@ -252,22 +252,16 @@ ${scope} .ig-footer-row .ig-id {
   white-space: nowrap;
 }
 
-/* THE NOW STRIP AT RAIL DENSITY. '17j' draws it as the first row of the rail
-   at all three backlog sizes, in the same rhythm as the rows beneath it -
-   RULINGS.md section 4: "a single now strip as the first row of the rail,
-   above rank 1, on a raised surface, carrying no rank number".
-
-   THE RANK SLOT IS ALREADY RIGHT AND IS NOT TOUCHED HERE: the strip carries a
-   'now' mark where a rank would be, never a number, which is the half of
-   section 4 the build already had. What was wrong was only its height. */
+/* THE ROW BEING WORKED KEEPS THE RHYTHM OF THE ROWS UNDER IT (issue 366): the
+   same tracks, height and one-line title, with its dot where a rank would be. */
 ${scope} .ig-now-row {
+  grid-template-columns: var(--ig-rank-column-dense) 1fr auto;
   min-height: var(--ig-row-height-dense);
   padding-block: var(--ig-row-padding-block-dense);
 }
 
 ${scope} .ig-now-row .ig-row-head {
   gap: 0;
-  min-width: 0;
 }
 
 ${scope} .ig-now-row .ig-title {
@@ -807,24 +801,15 @@ export const viewerStylesheet = `
   padding: 0;
 }
 
-/* A BAND, NOT A CARD. The frame runs it full-bleed across the panel with a
-   wash and an accent rail down its leading edge — the same treatment the shell
-   gives anything in flight — so it reads as a state of the panel rather than
-   as the first row of the order. */
+/* AN ORDER ROW WITH NO RANK (issue 366): the order row's own tracks, padding
+   and hairline, declared with it below, and no ground, badge or word of its
+   own. The dot says it is being worked, and so does its second line. */
 .ig-now-row {
-  background: color-mix(in srgb, var(--ig-accent) var(--ig-tint-wash), transparent);
-  border-bottom: var(--ig-hairline-width) solid var(--ig-hairline);
-  box-shadow: inset var(--ig-band-rail) 0 0 var(--ig-accent);
-  column-gap: var(--ig-space);
-  display: grid;
-  grid-template-columns: auto 1fr auto;
   align-items: center;
-  padding: var(--ig-space) var(--ig-space-wide);
 }
 
-/* THE KEY GIVES WAY, THE CLOCK DOES NOT (issue 219): the line is a row of two,
-   the key shrinking to an ellipsis and the phase and elapsed time kept whole,
-   their leading separator space preserved. */
+/* THE NUMBER IS NEVER CUT (issue 366): on a line too narrow the words after it
+   end in an ellipsis, and the whole line shows on hover. */
 .ig-now-meta {
   display: flex;
   min-width: 0;
@@ -832,52 +817,17 @@ export const viewerStylesheet = `
 }
 
 .ig-now-meta > .ig-id {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
 }
 
 .ig-now-clock {
   color: var(--ig-text-muted);
-  flex: none;
   font-size: var(--ig-font-size);
   font-variant-numeric: tabular-nums;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: pre;
-}
-
-.ig-now-mark {
-  background: var(--ig-accent);
-  border-radius: var(--ig-radius-small);
-  color: var(--ig-bg);
-  font-family: var(--ig-font-mono);
-  font-size: var(--ig-font-size-pill);
-  font-weight: var(--ig-weight-strong);
-  letter-spacing: var(--ig-tracking-pill);
-  padding: var(--ig-space-micro) var(--ig-space-tight);
-  text-transform: uppercase;
-}
-
-.ig-now-phase {
-  align-items: center;
-  color: var(--ig-accent);
-  display: inline-flex;
-  font-family: var(--ig-font-mono);
-  font-size: var(--ig-font-size-small);
-  gap: var(--ig-space-tight);
-  white-space: nowrap;
-}
-
-/* The pulse is the frame's, and it is the one moving thing in the panel. The
-   legend's "Being worked" key draws the same dot under a class of its own.
-   Both take the progress state (issue 296), not the accent a host maps to the
-   same ink as "Ready now". */
-.ig-now-pulse,
-.ig-legend-working {
-  background: var(--ig-state-progress);
-  block-size: var(--ig-space-tight);
-  border-radius: 50%;
-  display: inline-block;
-  inline-size: var(--ig-space-tight);
 }
 
 /* ── the order ─────────────────────────────────────────────────────────── */
@@ -888,6 +838,7 @@ export const viewerStylesheet = `
    the rank track and set its width. That was a real defect: a single
    relationship badge left unplaced widened the rank column for the whole list
    and squeezed every title to pay for it. */
+.ig-now-row,
 .ig-slot {
   border-bottom: var(--ig-hairline-width) solid var(--ig-hairline);
   column-gap: var(--ig-space);
@@ -1105,6 +1056,13 @@ ${railDensity(".ig-viewer[data-density='dense']")}
   background: var(--ig-station-held);
   border-color: var(--ig-station-held);
   border-style: solid;
+}
+
+/* Work in flight takes the progress state (issue 296), not the ink a host may
+   share with "Ready now". */
+.ig-station[data-fill='working'] {
+  background: var(--ig-state-progress);
+  border-color: var(--ig-state-progress);
 }
 
 /* ── titles, identity, provenance ──────────────────────────────────────── */
@@ -2170,10 +2128,8 @@ ${railDensity(".ig-viewer[data-density='dense']")}
 }
 
 /* ALL FOUR READINESS KEYS ARE ONE SIZE, the export's eight (the redesign
-   lead's ruling q303 on issue 296): the dot a row draws and the NOW row's
-   pulse alike. The pulse is the motion, not a different size. */
-.ig-legend-keys .ig-station,
-.ig-legend-keys .ig-legend-working {
+   lead's ruling q303 on issue 296). */
+.ig-legend-keys .ig-station {
   block-size: var(--ig-space-snug);
   inline-size: var(--ig-space-snug);
 }

@@ -1167,8 +1167,8 @@ export interface WorkspaceOptions {
   /**
    * How many runs the host works on at once in this repository, for the order
    * head's "2 at a time" (#330): the repository's own limit, else the
-   * account's. `null` or absent when there is no limit at all, and the head
-   * then leaves that part out.
+   * account's. `null` or absent takes the document's own `concurrencyCap`, and
+   * with neither the head leaves that part out.
    */
   readonly runCap?: number | null | undefined;
   /**
@@ -2928,7 +2928,8 @@ function freshnessSpec(freshness: Freshness | undefined, words: WorkspaceWords):
 
 /**
  * The host facts the RAIL is given: everything except the two §17a's header now
- * draws.
+ * draws, and the counts and the cap, which the zone's own head states (#366:
+ * the rail said them twice).
  *
  * THIS IS THE WHOLE MECHANISM OF #135's MOVE, and it is a subtraction rather
  * than a switch. Layer 1 draws a fact when it is given one and omits it when it
@@ -2949,7 +2950,7 @@ function freshnessSpec(freshness: Freshness | undefined, words: WorkspaceWords):
  * premise that said otherwise.
  */
 function railHostFacts(host: NormalizedHostFacts): HostFacts {
-  const { freshness, adoption, ...rest } = host;
+  const { freshness, adoption, counts, concurrencyCap, ...rest } = host;
   return adoption?.note === undefined ? rest : { ...rest, adoption: { note: adoption.note } };
 }
 
@@ -2974,10 +2975,9 @@ function railHostFacts(host: NormalizedHostFacts): HostFacts {
  *   - `Adoption.counts` and the freshness stamp (with its refresh control) are
  *     drawn HERE and nowhere else. §17a draws both, and layer 1's panel header
  *     drew both until this change.
- *   - `OrderCounts` and `concurrencyCap` stay in the RAIL. They are a different
- *     pair from the adoption one — how the order splits, not how much of the
- *     backlog is encoded — and §17a's header does not draw them. The rail is
- *     the order, so the order's own tally belongs to its panel header.
+ *   - The order's count and the cap stay in the RAIL, in the zone's own head
+ *     ({@link orderHeadSpec}, #366): they say how the order splits, not how
+ *     much of the backlog is encoded, and §17a's header does not draw them.
  *   - The running-job NOW row stays in the rail, unchanged.
  *
  * ⚠️ #135's PREMISE WAS WRONG ABOUT THE NOW ROW, and correcting it is what made
@@ -4780,7 +4780,7 @@ export function renderWorkspace(
         renderMarkup(orderHeadSpec(
           options.words,
           document.order.slots.reduce((sum, slot) => sum + (slot.rank === null ? 0 : slot.members.length), 0),
-          options.runCap ?? null,
+          options.runCap ?? document.host.concurrencyCap ?? null,
         )),
         railSpacer(rail.before, 'before'),
         renderMarkup(markRailRows(railRender.scene.root)),

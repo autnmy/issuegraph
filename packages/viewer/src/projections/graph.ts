@@ -58,6 +58,7 @@ import {
   unitBlock,
   unitPill,
   withRecede,
+  workedText,
 } from '../parts.ts';
 import { type Receding, recedingOf } from '../recede.ts';
 import { type LateralNeighbours, type Scene, resolveFocusKey } from '../scene.ts';
@@ -343,7 +344,7 @@ function nodeCard(
   ].join(' · ');
   const label = [
     slot === undefined ? `${issue?.title ?? key} — ${issueNumber(key)}` : slotLabel(document, slot),
-    running === undefined ? '' : `${running.phase} · ${running.elapsed}`,
+    running === undefined ? '' : workedText(running),
     heldBecause,
   ]
     .filter((part) => part !== '')

@@ -382,8 +382,12 @@ const STILL_UNREAD: readonly string[] = Object.freeze([
   '--ig-elevation-raised',
   '--ig-elevation-overlay',
   '--ig-card-line',
+  // READ BY THE EDITOR ALONE SINCE #366: the row being worked drew them on its
+  // badge, and it is a plain order row now.
+  '--ig-tracking-pill',
+  '--ig-radius-small',
   // READ BY THE EDITOR, NOT BY THIS STYLESHEET — a different reason from the
-  // four above, which are owed a use by anything at all.
+  // first five, which are owed a use by anything at all.
   //
   // §17d's audit bar is layer 2's mark: the audit is the editor's, and both
   // sheets that draw the bar (`editor/src/audit/styles.ts` and

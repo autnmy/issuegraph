@@ -201,9 +201,8 @@ export const METRIC_TOKENS = Object.freeze([
   // content grows against.
   '--ig-row-min-height',
   '--ig-row-padding-block',
-  // The accent rail a banded row carries down its leading edge (§16a's
-  // WORKING NOW band, `inset 3px 0 0`). It pairs with `--ig-tint-wash`: the
-  // wash is the band's fill and this is its edge.
+  // The accent rail a banded row carries down its leading edge: a selected
+  // row's, since the row being worked lost its band (#366).
   '--ig-band-rail',
   // §16a's rank TRACK, `grid-template-columns: 34px 1fr`. It is a column width
   // rather than a derived one because the frame fixes it: the rank figure and
@@ -369,7 +368,7 @@ export const defaultTheme: Theme = Object.freeze({
     '--ig-font-size-small': '12px',
     '--ig-line-height': '1.45',
     // §16a draws a relationship badge at 10px and an uppercase status pill
-    // ("now", "⧉ one unit · 2 issues") at 9.5px. Both are read values, not a
+    // ("⧉ one unit · 2 issues") at 9.5px. Both are read values, not a
     // ratio continued downward — the design does not run a scale here.
     '--ig-font-size-micro': '10px',
     '--ig-font-size-pill': '9.5px',
@@ -388,7 +387,7 @@ export const defaultTheme: Theme = Object.freeze({
     // The graph's column header, "The work order ↓", which names a group WITHIN
     // a frame rather than the frame.
     '--ig-tracking-group': '0.1em',
-    // §16a's status pill ("now") and its unit badge ("⧉ one unit · 2 issues"),
+    // §16a's status pill and its unit badge ("⧉ one unit · 2 issues"),
     // both 9.5px uppercase and sitting in the same list at DIFFERENT tracking.
     // That pair is the reason tracking is its own axis here: it cannot be
     // derived from the size, because these two share one.
@@ -476,7 +475,7 @@ export const defaultTheme: Theme = Object.freeze({
     // §16a's rank row is `padding: 13px 20px`. The block half is what a
     // content-sized row grows against; the inline half is `--ig-space-wide`.
     '--ig-row-padding-block': 13,
-    // §16a's WORKING NOW band, `box-shadow: inset 3px 0 0 var(--cyan)`.
+    // Read off §16a's band, `box-shadow: inset 3px 0 0 var(--cyan)`.
     '--ig-band-rail': 3,
     // §16a's rank track, read straight off `grid-template-columns: 34px 1fr`.
     '--ig-rank-column': 34,
@@ -537,7 +536,7 @@ export const defaultTheme: Theme = Object.freeze({
     // default on a blocked-by.
     '--ig-tint-fill': '8%',
     '--ig-tint-border': '30%',
-    // §16a's WORKING NOW band, `background: rgba(23,188,238,.05)`.
+    // Read off §16a's band, `background: rgba(23,188,238,.05)`.
     '--ig-tint-wash': '5%',
     // §16a's rank-2 row, `background: rgba(23,188,238,.03)` — the ONE row that
     // carries a fill, and it carries it because it is the `together-with`

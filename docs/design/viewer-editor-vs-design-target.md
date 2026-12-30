@@ -298,7 +298,8 @@ implementation had *"invented"* it. **`16a`'s first row is
 `NOW · Fix flaky auth integration test · autnmy/descant-web#499 · Review · 12m ·
 working`.** Showing it is correct. Design's ruling is about its *shape*: a raised
 first row of the rail, above rank 1, **carrying no rank number** — because run
-state appears exactly twice and never earns a rank slot.
+state appears exactly twice and never earns a rank slot. The later board draws it
+as a plain order row with the progress dot and no rank, and #366 follows that.
 
 ### What stands
 

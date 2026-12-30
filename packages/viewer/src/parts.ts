@@ -12,6 +12,7 @@ import { type EdgeField, edgeIdentity } from '@issuegraph/core';
 import type {
   NormalizedDocument,
   RankProvenance,
+  RunningJob,
   ViewerCondition,
   ViewerHold,
   ViewerIssue,
@@ -70,10 +71,11 @@ export function glyphAndLabel(glyph: string, label: string): readonly ElementSpe
 }
 
 /** How a readiness station is filled — the parallelism channel. */
-export type StationFill = 'filled' | 'hollow' | 'dashed';
+export type StationFill = 'filled' | 'hollow' | 'dashed' | 'working';
 
 /**
  * Filled = ready now. Hollow = ready once a named rank lands. Dashed = held.
+ * The fourth fill, `working`, is the host's running job and never a slot's.
  *
  * THE NAMES ARE THE FILLS' CONTRACT, NOT THEIR DRAWING. Since #288 the
  * stylesheet draws `dashed` as a solid dot in the held colour, as the board
@@ -93,6 +95,7 @@ const STATION_LABEL: Readonly<Record<StationFill, string>> = Object.freeze({
   filled: 'ready now',
   hollow: 'ready after an earlier rank',
   dashed: 'held',
+  working: 'working now',
 });
 
 export function station(fill: StationFill): ElementSpec {
@@ -797,6 +800,9 @@ export function adoptionNote(document: NormalizedDocument, chrome: boolean | und
  * document, and absent from the focus index. The title and identity are the
  * ISSUE'S, looked up here; only the phase and the elapsed time are the host's
  * words, because only the host has the clock.
+ *
+ * AN ORDER ROW WITH NO RANK (#366), as RULES draws it: the dot in the rank
+ * track, the title, and "#2251 · Being worked · Review, 12m" under it.
  */
 export function nowRows(document: NormalizedDocument): ElementSpec | null {
   if (document.host.running.length === 0) return null;
@@ -807,38 +813,18 @@ export function nowRows(document: NormalizedDocument): ElementSpec | null {
       // Present by construction: `normalizeHost` dropped any job the document
       // does not carry. The fallback keeps this total rather than trusting it.
       const issue = document.byKey.get(job.key);
-      return element(
-        'li',
-        {
-          class: 'ig-now-row',
-          [GROUP_ATTRIBUTE]: job.key,
-          // The list already announces "working now"; the row says what and how long.
-          'aria-label': `${issue?.title ?? job.key} — ${job.phase} · ${job.elapsed}`,
-        },
-        [
-          element('span', { class: 'ig-now-mark', 'aria-hidden': 'true' }, ['now']),
-          // THE SAME TWO-LINE HEAD EVERY ROW HAS. The band that shipped put the
-          // title, the identity and the phase on one line at three different
-          // ends of it, so the row being worked read as less structured than
-          // the queued rows beneath it — the opposite of what the frame does.
-          element('div', { class: 'ig-row-head' }, [
-            element('span', { class: 'ig-title' }, [issue?.title ?? job.key]),
-            // THE KEY GIVES WAY, THE CLOCK DOES NOT (#219). In one shrinking
-            // span a long key cut the phase and the elapsed time first, which
-            // are the facts this row exists for; now only the key ellipsizes.
-            // THE FULL KEY ON HOVER, since the line cuts it first
-            // (review-219 on PR 353).
-            element('span', { class: 'ig-now-meta', title: `${issueNumber(job.key)} · ${job.phase} · ${job.elapsed}` }, [
-              issue === undefined ? element('span', { class: 'ig-id' }, [issueNumber(job.key)]) : identity(issue),
-              element('span', { class: 'ig-now-clock' }, [` · ${job.phase} · ${job.elapsed}`]),
-            ]),
+      return element('li', { class: 'ig-now-row', [GROUP_ATTRIBUTE]: job.key }, [
+        element('div', { class: 'ig-rank-cell', 'aria-hidden': 'true' }, [station('working')]),
+        element('div', { class: 'ig-row-head' }, [
+          element('span', { class: 'ig-title' }, [issue?.title ?? job.key]),
+          // THE NUMBER IS NEVER CUT: a rail too narrow for the line ends the
+          // words after it in an ellipsis, and the whole line shows on hover.
+          element('span', { class: 'ig-now-meta', title: `${issueNumber(job.key)} · ${workedText(job)}` }, [
+            issue === undefined ? element('span', { class: 'ig-id' }, [issueNumber(job.key)]) : identity(issue),
+            element('span', { class: 'ig-now-clock' }, [` · ${workedText(job)}`]),
           ]),
-          element('span', { class: 'ig-now-phase' }, [
-            element('span', { class: 'ig-now-pulse', 'aria-hidden': 'true' }),
-            'working',
-          ]),
-        ],
-      );
+        ]),
+      ]);
     }),
   );
 }
@@ -1287,15 +1273,6 @@ export function legend(drawn: ReadonlySet<EdgeField>, switcher?: LegendSwitch): 
       ...STATION_KEYS.map(([fill, label]) =>
         element('span', { class: 'ig-legend-item' }, [station(fill), element('span', {}, [label])]),
       ),
-      // BEING WORKED IS THE FOURTH KEY, as the export's readiness key lists it.
-      // Its mark is drawn as the dot a NOW row carries, the one this package
-      // draws for work in flight, so the key matches what it explains. A class
-      // of its own, because the NOW row's classes are what tell a host's
-      // render that a job is running, and the key is drawn without one.
-      element('span', { class: 'ig-legend-item' }, [
-        element('span', { class: 'ig-legend-working', 'aria-hidden': 'true' }),
-        element('span', {}, [BEING_WORKED]),
-      ]),
     ]),
   ]);
 }
@@ -1462,14 +1439,20 @@ export const LEGEND_ORDER: readonly EdgeField[] = Object.freeze([
  */
 export const DENSE_RELATIONSHIPS = 8;
 
+const BEING_WORKED = 'Being worked';
+
 /** The readiness keys, in the export's words and order (#296). */
 const STATION_KEYS: readonly (readonly [StationFill, string])[] = Object.freeze([
   ['filled', 'Ready now'],
   ['hollow', 'Ready after its blockers'],
   ['dashed', 'Held'],
+  ['working', BEING_WORKED],
 ] as const);
 
-const BEING_WORKED = 'Being worked';
+/** What the host's runner does with an issue: "Being worked · Review, 12m". Only the host has the clock. */
+export function workedText(job: RunningJob): string {
+  return `${BEING_WORKED} · ${job.phase}, ${job.elapsed}`;
+}
 
 /** The width and height of one drawn legend sample, in CSS pixels. */
 const SAMPLE_WIDTH = 34;
