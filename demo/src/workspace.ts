@@ -63,6 +63,7 @@ import {
   adoptionFor,
 } from './seed.ts';
 import type { DemoSource, NextOutcome } from './source.ts';
+import { DARK_THEME } from './theme.ts';
 import { STAMPED_PACKAGES, VERSIONS } from './versions.ts';
 
 /** "#2231, #2229 and #2239": the set as the board names it in the batch words (#249). */
@@ -499,15 +500,6 @@ export const WORKSPACE_WORDS: MountWords = {
 };
 
 /**
- * The first theme: the packages' own, with one colour of this page. The
- * packages draw "Ready now" and "Being worked" in one accent; here the work in
- * flight takes the violet this page already has.
- */
-const DARK_THEME: Theme = extendTheme(defaultTheme, {
-  colors: { '--ig-state-progress': defaultTheme.colors['--ig-edge-duplicate-of'] },
-});
-
-/**
  * The second theme: the paper palette the viewer documents, so the switcher
  * proves the contract the Descant embed relies on — redeclare the tokens,
  * touch nothing else. The values are the light palette the viewer's
@@ -548,7 +540,7 @@ export const PAPER_THEME: Theme = extendTheme(defaultTheme, {
     '--ig-state-failed-fill': '#F6E3DC',
     // The light ground an attention note's title sits on.
     '--ig-state-conflict-fill': '#F7EDD3',
-    // The violet above, for work in flight, as in the first theme.
+    // The violet above, for work in flight, as in `DARK_THEME`.
     '--ig-state-progress': '#6B2E9E',
     // The export's light fill-strong: its dark ink at 8% over the ground.
     '--ig-fill-strong': 'rgb(25 28 34 / 0.08)',

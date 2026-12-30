@@ -15,19 +15,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { renderViewer } from '@issuegraph/viewer';
-
-import { PANELS, panelDocument } from './section16.ts';
+import { PANELS, panelDocument, renderPanel } from './section16.ts';
 import { ADOPTION_SIZE } from './seed.ts';
+import { DARK_THEME } from './theme.ts';
 
 function markupOf(id: string): string {
   const panel = PANELS.get(id);
   assert.ok(panel !== undefined, `no such panel: ${id}`);
-  const { markup, diagnostics } = renderViewer(panelDocument(id), {
-    projection: panel.projection,
-    compact: panel.compact,
-    switchable: true,
-  });
+  const { markup, diagnostics } = renderPanel(id, panel);
   // EVERY READ GOES THROUGH THE DIAGNOSTIC. A fidelity page is worthless if the
   // panel it draws contradicts its own host facts, and the viewer already says
   // so — this page once drew "Nothing is eligible right now" over eleven ranked
@@ -54,6 +49,16 @@ describe('the §16 comparison page', () => {
         's16h-adoption',
       ],
     );
+  });
+
+  it('draws work in flight in the same violet as the front page', () => {
+    // This page is the only one that shows the graph's station of a running
+    // issue: on the front page the order already names it.
+    const violet = DARK_THEME.colors['--ig-state-progress'];
+    for (const [id, panel] of PANELS) {
+      assert.ok(renderPanel(id, panel).styles.includes(`--ig-state-progress: ${violet}`), id);
+    }
+    assert.match(markupOf('s16b-column'), /class="ig-spine-station[^>]*data-fill="working"/);
   });
 
   it('prints the first-import frame’s own three sentences', () => {
